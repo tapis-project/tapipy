@@ -1,8 +1,11 @@
 openapi: 3.0.3
 info:
   title: Tapis Systems API
-  description: The Tapis Systems API provides for management of Tapis Systems including permissions, credentials and Scheduler Profiles.
-  version: '25Q4.1'
+  description: |
+    The Tapis Systems API provides for management of Tapis Systems including permissions, credentials and
+    Scheduler Profiles. For additional information please see our
+    [readthedocs page] (https://tapis-project.github.io/live-docs/?service=Systems)
+  version: '26Q3.0'
   termsOfService: "https://tapis-project.org"
   contact:
     name: "Systems API - CICSupport"
@@ -115,8 +118,11 @@ paths:
         filtering results based on authorization. Please note that using *ALL* may have a significant negative impact
         on performance. Options for *listType* are
 
-          - *OWNED* Include only items owned by requester (Default).
-          - *SHARED_PUBLIC* Include only items shared publicly.
+          - *OWNED* Include only items owned by requester (Default)
+          - *SHARED_PUBLIC* Include only items shared publicly
+          - *SHARED_DIRECT* Include only items shared directly with requester. Exclude publicly shared items.
+          - *READ_PERM* Include only items for which requester was granter READ or MODIFY permission.
+          - *MINE* Include items owned or shared directly with requester. Exclude publicly shared items.
           - *ALL* Include all items requester is authorized to view. Includes check for READ or MODIFY permission. May impact performance.
 
         Use *hasCredentials* boolean query parameter to limit results based on the presence or absence of registered credentials
@@ -392,6 +398,9 @@ paths:
 
           - *OWNED* Include only items owned by requester (Default)
           - *SHARED_PUBLIC* Include only items shared publicly
+          - *SHARED_DIRECT* Include only items shared directly with requester. Exclude publicly shared items.
+          - *READ_PERM* Include only items for which requester was granter READ or MODIFY permission.
+          - *MINE* Include items owned or shared directly with requester. Exclude publicly shared items.
           - *ALL* Include all items requester is authorized to view. Includes check for READ or MODIFY permission. May impact performance.
         
         Use *hasCredentials* boolean query parameter to limit results based on the presence or absence of registered credentials
@@ -570,7 +579,8 @@ paths:
       tags:
         - Systems
       description: |
-        *WARNING Capability constraint matching is not yet supported.*
+        **WARNING** *Capability constraint matching is not yet supported.*
+        
         Retrieve details for systems. Use request body to specify constraint conditions as an SQL-like WHERE clause.
       operationId: matchConstraints
       security:
@@ -1055,6 +1065,10 @@ paths:
         Change owner of a system.
         
         Please note that existing permission grants and shares will remain.
+        
+        **WARNING** Note also that no credentials are deleted during this process. So, for example, after the change
+        a system with a static *effectiveUserId* will retain the credentials and host access of the static
+        *effectiveUser*.
       operationId: changeSystemOwner
       security:
         - TapisJWT: []
@@ -1142,6 +1156,7 @@ paths:
         Resolve environment variable by connecting to host associated with system.
         Note that this is done for the current *effectiveUserId*.
         Appropriate valid credentials must have already been registered.
+        The system must be of type LINUX.
         The provided *{envVarName}* must start with an alphabetic character or underscore followed by 0 or more
         alphanumeric characters or underscores.
       operationId: hostEval
@@ -1244,7 +1259,8 @@ paths:
       description: |
         Make a child system a standalone system.  This will break the connection with it's parent, and from
         this point on, the child system will not be connected to the parent.  This is similar to unlinkFromParent,
-        but permissions are required for the parent system rather than the child system.  Warning, this cannot be undone.
+        but permissions are required for the parent system rather than the child system.
+        **WARNING** This cannot be undone.
       operationId: unlinkChildren
       security:
         - TapisJWT: []
@@ -2550,6 +2566,10 @@ components:
           type: integer
         maxMinutes:
           type: integer
+        schedulerOptions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SysArgSpec'
     # --- Capability ------------------------------------------------------------------
     Capability:
       type: object
@@ -2568,6 +2588,23 @@ components:
           type: integer
         value:
           type: string
+    # --- SysArgSpec --------------------------------------------------------------
+    SysArgSpec:
+      type: object
+      required:
+        - name
+      properties:
+        name:
+          $ref: '#/components/schemas/InputNameString'
+        description:
+          $ref: '#/components/schemas/ArgDescriptionString'
+        inputMode:
+          $ref: '#/components/schemas/SysArgInputModeEnum'
+        arg:
+          type: string
+          minLength: 1
+        notes:
+          type: object
     # --- Credential ------------------------------------------------------------------
     Credential:
       type: object
@@ -2716,9 +2753,6 @@ components:
     BucketName:
       type: string
       description: Name of the bucket for an S3 type system.
-    ArgDescriptionString:
-      type: string
-      maxLength: 8096
     RootDir:
       type: string
       maxLength: 4096
@@ -2735,6 +2769,13 @@ components:
       type: string
       minLength: 1
       maxLength: 128
+    ArgDescriptionString:
+      type: string
+      maxLength: 8096
+    InputNameString:
+      type: string
+      minLength: 1
+      maxLength: 80
 
     # -------------------------------------------------------------------------
     # --- Request objects -----------------------------------------------------
@@ -3486,6 +3527,14 @@ components:
         - REMOVE_CRED
         - GET_CRED
     KeyValueInputModeEnum:
+      type: string
+      enum:
+        - REQUIRED
+        - FIXED
+        - INCLUDE_ON_DEMAND
+        - INCLUDE_BY_DEFAULT
+      default: INCLUDE_BY_DEFAULT
+    SysArgInputModeEnum:
       type: string
       enum:
         - REQUIRED

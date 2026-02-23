@@ -1,6 +1,6 @@
 [project]
 name = "tapipy"
-version = "25.4.0"
+version = "26.4.0"
 description = "Python lib for interacting with an instance of the Tapis API Framework"
 license = "BSD-4-Clause"
 readme = "README.md"

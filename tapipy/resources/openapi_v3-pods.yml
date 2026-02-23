@@ -15,12 +15,12 @@ info:
     \ the [documentation for more information](https://tapis.readthedocs.io/en/latest/technical/pods.html).\n"
   contact:
     name: CIC Support
-    url: https://tapis-project.org
+    url: https://tapis-project.org/
     email: cicsupport@tacc.utexas.edu
   license:
     name: BSD 3.0
     url: https://github.com/tapis-project/pods_service
-  version: 1.9.0
+  version: 26Q1.1
 paths:
   /traefik-config:
     get:
@@ -60,11 +60,11 @@ paths:
       description: Handles all error codes from Traefik.
       operationId: error_handler
       parameters:
-      - required: true
+      - name: status
+        in: path
+        required: true
         schema:
           title: Status
-        name: status
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -87,13 +87,34 @@ paths:
 
         Returns a list of templates.'
       operationId: list_templates
+      parameters:
+      - name: include_dependencies
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include dependency information (admin only). Shows which pods
+            and tags depend on each template tag.
+          default: false
+          title: Include Dependencies
+        description: Include dependency information (admin only). Shows which pods
+          and tags depend on each template tag.
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TemplatesResponse'
+                anyOf:
+                - $ref: '#/components/schemas/TemplatesWithDependentsResponse'
+                - $ref: '#/components/schemas/TemplatesResponse'
+                title: Response List Templates
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
     post:
       tags:
       - Templates
@@ -104,11 +125,11 @@ paths:
         Returns new template object.'
       operationId: add_template
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/NewTemplate'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -132,15 +153,26 @@ paths:
         Returns a dictionary with templates and their tags.'
       operationId: list_templates_and_tags
       parameters:
-      - description: Returns tag pod_definition with tag when full=true
+      - name: full
+        in: query
         required: false
         schema:
           type: boolean
-          title: Full
           description: Returns tag pod_definition with tag when full=true
           default: true
-        name: full
+          title: Full
+        description: Returns tag pod_definition with tag when full=true
+      - name: include_dependencies
         in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include dependency information (admin only). Shows which pods
+            and tags depend on each template tag.
+          default: false
+          title: Include Dependencies
+        description: Include dependency information (admin only). Shows which pods
+          and tags depend on each template tag.
       responses:
         '200':
           description: Successful Response
@@ -148,6 +180,7 @@ paths:
             application/json:
               schema:
                 type: object
+                additionalProperties: true
                 title: Response List Templates And Tags
         '422':
           description: Validation Error
@@ -156,34 +189,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /pods/templates/{template_id}:
-    get:
-      tags:
-      - Templates
-      summary: get_template
-      description: 'Get a templates.
-
-
-        Returns retrieved templates object.'
-      operationId: get_template
-      parameters:
-      - required: true
-        schema:
-          title: Template Id
-        name: template_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TemplateResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
     put:
       tags:
       - Templates
@@ -200,17 +205,17 @@ paths:
         Returns updated template object.'
       operationId: update_template
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           title: Template Id
-        name: template_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateTemplate'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -234,11 +239,11 @@ paths:
         Returns "".'
       operationId: delete_template
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           title: Template Id
-        name: template_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -246,6 +251,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TemplateDeleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Templates
+      summary: get_template
+      description: 'Get a template.
+
+
+        Returns retrieved templates object.'
+      operationId: get_template
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Template Id
+      - name: include_dependencies
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include dependency information (admin only). Shows which pods
+            and tags depend on each template tag.
+          default: false
+          title: Include Dependencies
+        description: Include dependency information (admin only). Shows which pods
+          and tags depend on each template tag.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/TemplateWithDependentsResponse'
+                - $ref: '#/components/schemas/TemplateResponse'
+                title: Response Get Template
         '422':
           description: Validation Error
           content:
@@ -263,28 +311,53 @@ paths:
         Returns the ledger of template tags'
       operationId: list_template_tags
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           type: string
           title: Template Id
-        name: template_id
-        in: path
-      - description: Return pod_definition in tag when full=true
+      - name: full
+        in: query
         required: false
         schema:
           type: boolean
-          title: Full
           description: Return pod_definition in tag when full=true
           default: true
-        name: full
+          title: Full
+        description: Return pod_definition in tag when full=true
+      - name: include_configs
         in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Include full config_content for volume mounts using field.
+            Default: false (shows placeholder with size)'
+          default: false
+          title: Include Configs
+        description: 'Include full config_content for volume mounts using field. Default:
+          false (shows placeholder with size)'
+      - name: include_dependencies
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include dependency information (admin only). Shows which pods
+            and tags depend on each template tag.
+          default: false
+          title: Include Dependencies
+        description: Include dependency information (admin only). Shows which pods
+          and tags depend on each template tag.
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TemplateTagsResponse'
+                anyOf:
+                - $ref: '#/components/schemas/TemplateTagsWithDependentsResponse'
+                - $ref: '#/components/schemas/TemplateTagsResponse'
+                title: Response List Template Tags
         '422':
           description: Validation Error
           content:
@@ -295,20 +368,29 @@ paths:
       tags:
       - Templates
       summary: add_template_tag
+      description: "Add a new tag to a template.\n\nTemplate tags can include a ``pod_definition``\
+        \ with ``secret_map`` to define placeholders \nthat users must or can optionally\
+        \ override when creating pods from this template.\n\nSecret Placeholders (25Q4\
+        \ Feature):\n- ``${pods:default:value:?description}`` - Placeholder with a\
+        \ default value\n- ``${:?description}`` - Required placeholder (pod creation\
+        \ fails if not overridden)\n- ``${secret:name}`` - Direct secret reference\
+        \ (for templates with pre-configured secrets)\n\nWhen users create pods from\
+        \ this template, they can override placeholders with actual\nsecret references\
+        \ in their pod's ``secret_map``.\n\nReturns new template tag object."
       operationId: add_template_tag
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           type: string
           title: Template Id
-        name: template_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/NewTemplateTag'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -316,42 +398,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TemplateTagResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
-  /pods/templates/{template_id}/tags/{tag_id}:
-    get:
-      tags:
-      - Templates
-      summary: get_template_tag
-      description: 'Get a specific tag entry the template has
-
-
-        Returns the tag entry'
-      operationId: get_template_tag
-      parameters:
-      - required: true
-        schema:
-          type: string
-          title: Template Id
-        name: template_id
-        in: path
-      - required: true
-        schema:
-          type: string
-          title: Tag Id
-        name: tag_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/TemplateTagsResponse'
         '422':
           description: Validation Error
           content:
@@ -379,11 +425,11 @@ paths:
         Returns all template permissions.'
       operationId: get_template_permissions
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           title: Template Id
-        name: template_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -404,20 +450,43 @@ paths:
       description: 'Set a permission for a template.
 
 
+        Permission formats:
+
+        - username:LEVEL - Standard user permission (e.g., ''jsmith:READ'')
+
+        - **:READ - Site-wide public access (all users across all tenants can READ)
+        [ADMIN ONLY]
+
+        - tenant.<tenant_id>:READ - Tenant-wide public access (all users in specified
+        tenant can READ) [ADMIN ONLY]
+
+
+        Notes:
+
+        - Both ''**'' and ''tenant.*'' only allow READ level for security
+
+        - ''**'' and ''tenant.*'' permissions require admin privileges
+
+        - There are 3 levels of permissions, READ, USER, and ADMIN.
+
+        - Permissions are granted to an individual usernames and are active across
+        tenants.
+
+
         Returns updated template permissions.'
       operationId: set_template_permission
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           title: Template Id
-        name: template_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SetPermission'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -442,16 +511,16 @@ paths:
         Returns updated template permissions.'
       operationId: delete_template_permission
       parameters:
-      - required: true
+      - name: template_id
+        in: path
+        required: true
         schema:
           title: Template Id
-        name: template_id
+      - name: user
         in: path
-      - required: true
+        required: true
         schema:
           title: User
-        name: user
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -459,6 +528,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/TemplatePermissionsResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/templates/{template_id}/tags/{tag_id}:
+    get:
+      tags:
+      - Templates
+      summary: get_template_tag
+      description: 'Get a specific tag entry the template has
+
+
+        Returns the tag entry'
+      operationId: get_template_tag
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Template Id
+      - name: tag_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tag Id
+      - name: include_configs
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Include full config_content for volume mounts using field.
+            Default: false (shows placeholder with size)'
+          default: false
+          title: Include Configs
+        description: 'Include full config_content for volume mounts using field. Default:
+          false (shows placeholder with size)'
+      - name: include_dependencies
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Include dependency information (admin only). Shows which pods
+            and tags depend on this template tag.
+          default: false
+          title: Include Dependencies
+        description: Include dependency information (admin only). Shows which pods
+          and tags depend on this template tag.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/TemplateTagsWithDependentsResponse'
+                - $ref: '#/components/schemas/TemplateTagsResponse'
+                title: Response Get Template Tag
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Templates
+      summary: delete_template_tag
+      description: 'Delete a specific template tag. (Admin only)
+
+
+        If the tag has dependent pods or other template tags that inherit from it,
+
+        deletion will fail unless the `force=true` query parameter is provided.
+
+
+        Returns the deleted tag information.'
+      operationId: delete_template_tag
+      parameters:
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Template Id
+      - name: tag_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tag Id
+      - name: force
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Force deletion even if pods or other template tags depend on
+            this tag. Use with caution.
+          default: false
+          title: Force
+        description: Force deletion even if pods or other template tags depend on
+          this tag. Use with caution.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TemplateTagDeleteResponse'
         '422':
           description: Validation Error
           content:
@@ -521,24 +702,24 @@ paths:
         Returns new image objects.'
       operationId: add_images
       parameters:
-      - description: Whether to skip duplicates or fail on duplicates.
+      - name: skip_duplicates
+        in: query
         required: false
         schema:
           type: boolean
-          title: Skip Duplicates
           description: Whether to skip duplicates or fail on duplicates.
           default: false
-        name: skip_duplicates
-        in: query
+          title: Skip Duplicates
+        description: Whether to skip duplicates or fail on duplicates.
       requestBody:
+        required: true
         content:
           application/json:
             schema:
+              type: array
               items:
                 $ref: '#/components/schemas/NewImage'
-              type: array
               title: New Images
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -553,34 +734,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /pods/images/{image_id}:
-    get:
-      tags:
-      - Images
-      summary: get_image
-      description: 'Get an image.
-
-
-        Returns retrieved image object.'
-      operationId: get_image
-      parameters:
-      - required: true
-        schema:
-          title: Image Id
-        name: image_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ImageResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
     delete:
       tags:
       - Images
@@ -591,11 +744,11 @@ paths:
         Returns "".'
       operationId: delete_image
       parameters:
-      - required: true
+      - name: image_id
+        in: path
+        required: true
         schema:
           title: Image Id
-        name: image_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -603,6 +756,74 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ImageDeleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Images
+      summary: get_image
+      description: 'Get an image.
+
+
+        Returns retrieved image object.'
+      operationId: get_image
+      parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          title: Image Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ImageResponse'
+                - $ref: '#/components/schemas/ImageDeleteResponse'
+                title: Response Get Image
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - Images
+      summary: update_image
+      description: 'Update an image''s metadata (tenants, description).
+
+
+        Requires admin mode (X-Pods-Admin: true header).
+
+
+        Returns updated image object.'
+      operationId: update_image
+      parameters:
+      - name: image_id
+        in: path
+        required: true
+        schema:
+          title: Image Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateImage'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImageResponse'
         '422':
           description: Validation Error
           content:
@@ -661,34 +882,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /pods/snapshots/{snapshot_id}:
-    get:
-      tags:
-      - Snapshots
-      summary: get_snapshot
-      description: 'Get a snapshot.
-
-
-        Returns retrieved snapshot object.'
-      operationId: get_snapshot
-      parameters:
-      - required: true
-        schema:
-          title: Snapshot Id
-        name: snapshot_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SnapshotResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
     put:
       tags:
       - Snapshots
@@ -705,17 +898,17 @@ paths:
         Returns updated snapshot object.'
       operationId: update_snapshot
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateSnapshot'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -739,11 +932,11 @@ paths:
         Returns "".'
       operationId: delete_snapshot
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -751,6 +944,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteSnapshotResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Snapshots
+      summary: get_snapshot
+      description: 'Get a snapshot.
+
+
+        Returns retrieved snapshot object.'
+      operationId: get_snapshot
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          title: Snapshot Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SnapshotResponse'
         '422':
           description: Validation Error
           content:
@@ -765,11 +986,11 @@ paths:
       description: List files in snapshot.
       operationId: list_snapshot_files
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -797,33 +1018,33 @@ paths:
         Please download individual directories, files or objects.'
       operationId: get_snapshot_contents
       parameters:
-      - description: Unique identifier for the snapshot.
-        required: true
-        schema:
-          type: string
-          title: Snapshot Id
-          description: Unique identifier for the snapshot.
-        name: snapshot_id
+      - name: snapshot_id
         in: path
-      - description: Path relative to the snapshot's root directory. Cannot be empty
-          or /.
         required: true
         schema:
           type: string
-          title: Path
+          description: Unique identifier for the snapshot.
+          title: Snapshot Id
+        description: Unique identifier for the snapshot.
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
           description: Path relative to the snapshot's root directory. Cannot be empty
             or /.
-        name: path
-        in: path
-      - description: If true, directory contents are compressed using ZIP format.
+          title: Path
+        description: Path relative to the snapshot's root directory. Cannot be empty
+          or /.
+      - name: zip
+        in: query
         required: false
         schema:
           type: boolean
-          title: Zip
           description: If true, directory contents are compressed using ZIP format.
           default: false
-        name: zip
-        in: query
+          title: Zip
+        description: If true, directory contents are compressed using ZIP format.
       responses:
         '200':
           description: A streamed response of the file contents.
@@ -832,6 +1053,58 @@ paths:
               schema: {}
             application/octet-stream: {}
             application/zip: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/snapshots/{snapshot_id}/download/{path}:
+    get:
+      tags:
+      - Snapshots
+      summary: download_snapshot_file
+      description: 'Download a specific file from a Tapis Snapshot.
+
+
+        Efficiently handles large files (100MB - 10GB) from NFS-backed storage by
+        streaming in chunks.
+
+
+        Note:
+
+        - This endpoint is for downloading individual files
+
+        - For directories, use get_snapshot_contents with zip=true
+
+        - Path cannot be empty or / to prevent downloading entire snapshot'
+      operationId: download_snapshot_file
+      parameters:
+      - name: snapshot_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Unique identifier for the snapshot.
+          title: Snapshot Id
+        description: Unique identifier for the snapshot.
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Path to the file relative to the snapshot's root directory.
+            Cannot be empty or /.
+          title: Path
+        description: Path to the file relative to the snapshot's root directory. Cannot
+          be empty or /.
+      responses:
+        '200':
+          description: A streamed response of the file contents.
+          content:
+            application/json:
+              schema: {}
+            application/octet-stream: {}
         '422':
           description: Validation Error
           content:
@@ -856,11 +1129,11 @@ paths:
         Returns all volue permissions.'
       operationId: get_snapshot_permissions
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -884,17 +1157,17 @@ paths:
         Returns updated snapshot permissions.'
       operationId: set_snapshot_permission
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SetPermission'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -919,16 +1192,16 @@ paths:
         Returns updated snapshot permissions.'
       operationId: delete_snapshot_permission
       parameters:
-      - required: true
+      - name: snapshot_id
+        in: path
+        required: true
         schema:
           title: Snapshot Id
-        name: snapshot_id
+      - name: user
         in: path
-      - required: true
+        required: true
         schema:
           title: User
-        name: user
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -996,34 +1269,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /pods/volumes/{volume_id}:
-    get:
-      tags:
-      - Volumes
-      summary: get_volume
-      description: 'Get a volume.
-
-
-        Returns retrieved volume object.'
-      operationId: get_volume
-      parameters:
-      - required: true
-        schema:
-          title: Volume Id
-        name: volume_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/VolumeResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
     put:
       tags:
       - Volumes
@@ -1040,17 +1285,17 @@ paths:
         Returns updated volume object.'
       operationId: update_volume
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdateVolume'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1074,11 +1319,11 @@ paths:
         Returns "".'
       operationId: delete_volume
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1086,6 +1331,34 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/DeleteVolumeResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Volumes
+      summary: get_volume
+      description: 'Get a volume.
+
+
+        Returns retrieved volume object.'
+      operationId: get_volume
+      parameters:
+      - name: volume_id
+        in: path
+        required: true
+        schema:
+          title: Volume Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VolumeResponse'
         '422':
           description: Validation Error
           content:
@@ -1100,11 +1373,11 @@ paths:
       description: List files in volume.
       operationId: list_volume_files
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1132,33 +1405,33 @@ paths:
         Please download individual directories, files or objects.'
       operationId: get_volume_contents
       parameters:
-      - description: Unique identifier for the volume.
-        required: true
-        schema:
-          type: string
-          title: Volume Id
-          description: Unique identifier for the volume.
-        name: volume_id
+      - name: volume_id
         in: path
-      - description: Path relative to the volume's root directory. Cannot be empty
-          or /.
         required: true
         schema:
           type: string
-          title: Path
+          description: Unique identifier for the volume.
+          title: Volume Id
+        description: Unique identifier for the volume.
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
           description: Path relative to the volume's root directory. Cannot be empty
             or /.
-        name: path
-        in: path
-      - description: If true, directory contents are compressed using ZIP format.
+          title: Path
+        description: Path relative to the volume's root directory. Cannot be empty
+          or /.
+      - name: zip
+        in: query
         required: false
         schema:
           type: boolean
-          title: Zip
           description: If true, directory contents are compressed using ZIP format.
           default: false
-        name: zip
-        in: query
+          title: Zip
+        description: If true, directory contents are compressed using ZIP format.
       responses:
         '200':
           description: A streamed response of the file contents.
@@ -1181,30 +1454,30 @@ paths:
       description: Upload to volume.
       operationId: upload_to_volume
       parameters:
-      - description: Unique identifier for the volume.
-        required: true
-        schema:
-          type: string
-          title: Volume Id
-          description: Unique identifier for the volume.
-        name: volume_id
+      - name: volume_id
         in: path
-      - description: Path within the volume where the file will be uploaded. Cannot
-          be empty or /.
         required: true
         schema:
           type: string
-          title: Path
+          description: Unique identifier for the volume.
+          title: Volume Id
+        description: Unique identifier for the volume.
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
           description: Path within the volume where the file will be uploaded. Cannot
             be empty or /.
-        name: path
-        in: path
+          title: Path
+        description: Path within the volume where the file will be uploaded. Cannot
+          be empty or /.
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Body_upload_to_volume'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1212,6 +1485,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/FilesUploadResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/volumes/{volume_id}/download/{path}:
+    get:
+      tags:
+      - Volumes
+      summary: download_volume_file
+      description: 'Download a specific file from a Tapis Volume.
+
+
+        Efficiently handles large files (100MB - 10GB) from NFS-backed storage by
+        streaming in chunks.
+
+
+        Note:
+
+        - This endpoint is for downloading individual files
+
+        - For directories, use get_volume_contents with zip=true
+
+        - Path cannot be empty or / to prevent downloading entire volume'
+      operationId: download_volume_file
+      parameters:
+      - name: volume_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Unique identifier for the volume.
+          title: Volume Id
+        description: Unique identifier for the volume.
+      - name: path
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Path to the file relative to the volume's root directory. Cannot
+            be empty or /.
+          title: Path
+        description: Path to the file relative to the volume's root directory. Cannot
+          be empty or /.
+      responses:
+        '200':
+          description: A streamed response of the file contents.
+          content:
+            application/json:
+              schema: {}
+            application/octet-stream: {}
         '422':
           description: Validation Error
           content:
@@ -1236,11 +1561,11 @@ paths:
         Returns all volue permissions.'
       operationId: get_volume_permissions
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1264,17 +1589,17 @@ paths:
         Returns updated volume permissions.'
       operationId: set_volume_permission
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SetPermission'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1299,16 +1624,16 @@ paths:
         Returns updated volume permissions.'
       operationId: delete_volume_permission
       parameters:
-      - required: true
+      - name: volume_id
+        in: path
+        required: true
         schema:
           title: Volume Id
-        name: volume_id
+      - name: user
         in: path
-      - required: true
+        required: true
         schema:
           title: User
-        name: user
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1353,24 +1678,287 @@ paths:
         Input: multipart form (file), and ''path'' (destination in Jupyter).'
       operationId: upload_to_jupyter
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           type: string
           title: Pod Id
-        name: pod_id
-        in: path
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Body_upload_to_jupyter'
-        required: true
       responses:
         '200':
           description: Successful Response
           content:
             application/json:
               schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/secrets:
+    get:
+      tags:
+      - Secrets
+      summary: list_secrets
+      description: 'Get all secrets you have permission to access.
+
+
+        25Q4 Feature: Pods Secrets allow secure injection of credentials into pods.
+
+
+        Note:
+
+        - Returns metadata only, not secret values (use GET /secrets/{name}/value).
+
+        - Filter shows only secrets where you have READ+ permission.
+
+
+        Returns a list of secrets (without secret values).'
+      operationId: list_secrets
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretsResponse'
+    post:
+      tags:
+      - Secrets
+      summary: create_secret
+      description: "Create a secret with inputted information.\n\n25Q4 Feature: Pods\
+        \ Secrets allow secure injection of credentials into pods.\n\nNotes:\n- This\
+        \ endpoint creates new secrets only. Returns 409 Conflict if secret_id already\
+        \ exists.\n- To update an existing secret, use PUT /pods/secrets/{secret_id}.\n\
+        - Secrets are stored securely in Tapis Security Kernel (SK).\n- Secret names\
+        \ are automatically namespaced: ``pods_{tenant}_user_{username}_{name}``\n\
+        - Only initial ADMIN can use this secret in pods unless you grant permissions.\n\
+        - Use ``secret_map`` in pod definitions to inject as environment variables.\n\
+        - All secret operations are logged\n\nRequest Body Fields:\n- **secret_id**\
+        \ (required): Alphanumeric name with underscores/dashes allowed (max 100 chars)\n\
+        - **secret_value** (required): The actual secret value to store securely\n\
+        - **description** (optional): ASCII description (max 500 chars)\n- **scope**\
+        \ (optional): ``user`` (default) or ``pod`` - determines secret visibility\n\
+        - **pod_id** (optional): Required if scope is ``pod``, must be omitted if\
+        \ scope is ``user``\n- **readable** (optional): ``true`` (default) or ``false``\
+        \ - controls if value can be retrieved via API\n- **writable** (optional):\
+        \ ``true`` (default) or ``false`` - controls if value can be updated via PUT\n\
+        \nAccess Mode Combinations:\n- ``readable=true, writable=true`` (default):\
+        \ Full access - value can be read and updated\n- ``readable=true, writable=false``:\
+        \ Read-only - value can be read but not updated (write-once)\n- ``readable=false,\
+        \ writable=true``: Write-only - value can be updated but not read via API\n\
+        - ``readable=false, writable=false``: Locked - value cannot be read or updated,\
+        \ only used via pod injection\n\nNote: Pod injection via ``secret_map`` always\
+        \ works regardless of ``readable`` setting.\n\nUsage in Pods:\nAfter creating\
+        \ a secret, reference it in your pod's ``secret_map``; after that, reference\
+        \ it with ${} in the fields that support secrets::\n\n    {\n        \"secret_map\"\
+        : {\n            \"DB_PASSWORD\": \"${secret:my_db_secret}\"\n        },\n\
+        \        \"environment_variables\": {\n            \"DATABASE_URL\": \"postgres://user:${pods:secrets:DB_PASSWORD}@localhost/db\"\
+        \n        }\n    }\n\nReturns new secret object (without the secret value)."
+      operationId: create_secret
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSecret'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/secrets/{secret_id}:
+    get:
+      tags:
+      - Secrets
+      summary: get_secret
+      description: 'Get secret metadata (not the secret value itself).
+
+
+        25Q4 Feature: Pods Secrets allow secure injection of credentials into pods.
+
+
+        Note:
+
+        - Returns metadata only. Use GET /secrets/{name}/value to retrieve the actual
+        value.
+
+        - Requires READ permission on the secret.
+
+
+        Returns secret metadata.'
+      operationId: get_secret
+      parameters:
+      - name: secret_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Secret Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    put:
+      tags:
+      - Secrets
+      summary: update_secret
+      description: 'Update a secret''s description and/or value.
+
+
+        25Q4 Feature: Pods Secrets allow secure injection of credentials into pods.
+
+
+        Note:
+
+        - Requires USER permission on the secret.
+
+        - Secrets with ``writable=False`` cannot have their values updated (write-once
+        secrets).
+
+        - Description updates are always allowed regardless of ``writable`` setting.
+
+        - Updates are logged.
+
+        - Pods using this secret will get the new value on next start/restart.
+
+
+        Returns updated secret metadata.'
+      operationId: update_secret
+      parameters:
+      - name: secret_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Secret Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateSecret'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    delete:
+      tags:
+      - Secrets
+      summary: delete_secret
+      description: 'Delete a secret from both the database and Security Kernel (SK).
+
+
+        25Q4 Feature: Pods Secrets allow secure injection of credentials into pods.
+
+
+        Note:
+
+        - Requires ADMIN permission on the secret (only the creator has this by default).
+
+        - This operation is permanent and cannot be undone.
+
+        - Pods currently using this secret will fail to start until the secret reference
+        is removed or a new secret with the same name is created by the pod owner.
+
+        - All delete operations are logged.
+
+
+        Returns the deleted secret name.'
+      operationId: delete_secret
+      parameters:
+      - name: secret_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Secret Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretDeleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/secrets/{secret_id}/value:
+    get:
+      tags:
+      - Secrets
+      summary: get_secret_value
+      description: 'Get the actual secret value from SK.
+
+
+        25Q4 Feature: Pods Secrets allow secure injection of credentials into pods.
+
+
+        Note:
+
+        - Requires USER permission on the secret (higher than READ).
+
+        - Secrets with ``readable=False`` cannot have their values retrieved via this
+        endpoint.
+
+        - Pod injection via ``secret_map`` always works regardless of ``readable``
+        setting.
+
+        - This operation is logged.
+
+
+        Returns the secret value.'
+      operationId: get_secret_value
+      parameters:
+      - name: secret_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Secret Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecretValueResponse'
         '422':
           description: Validation Error
           content:
@@ -1431,34 +2019,6 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
   /pods/{pod_id}:
-    get:
-      tags:
-      - Pods
-      summary: get_pod
-      description: 'Get a pod.
-
-
-        Returns retrieved pod object.'
-      operationId: get_pod
-      parameters:
-      - required: true
-        schema:
-          title: Pod Id
-        name: pod_id
-        in: path
-      responses:
-        '200':
-          description: Successful Response
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PodResponse'
-        '422':
-          description: Validation Error
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HTTPValidationError'
     put:
       tags:
       - Pods
@@ -1475,17 +2035,17 @@ paths:
         Returns updated pod object.'
       operationId: update_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/UpdatePod'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1509,11 +2069,11 @@ paths:
         Returns "".'
       operationId: delete_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1521,6 +2081,61 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PodDeleteResponse'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+    get:
+      tags:
+      - Pods
+      summary: get_pod
+      description: 'Get a pod.
+
+
+        Returns retrieved pod object.
+
+
+        Use check_unresolved=true to detect any ${...} patterns that haven''t been
+        resolved.'
+      operationId: get_pod
+      parameters:
+      - name: pod_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Pod Id
+      - name: include_configs
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Include full config_content for volume mounts using field.
+            Default: false (shows placeholder with size)'
+          default: false
+          title: Include Configs
+        description: 'Include full config_content for volume mounts using field. Default:
+          false (shows placeholder with size)'
+      - name: check_unresolved
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Check for unresolved ${...} patterns and include in metadata.
+            Default: True'
+          default: true
+          title: Check Unresolved
+        description: 'Check for unresolved ${...} patterns and include in metadata.
+          Default: True'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodResponse'
         '422':
           description: Validation Error
           content:
@@ -1535,14 +2150,42 @@ paths:
       description: 'Derive a pod''s final definition if templates are used.
 
 
-        Returns final pod definition to be used for pod creation.'
+        Returns final pod definition to be used for pod creation.
+
+
+        Use resolve_secrets=true (admin only) to preview how secrets will be interpolated
+
+        into environment_variables and config_content.'
       operationId: get_derived_pod
       parameters:
-      - required: true
-        schema:
-          title: Pod Id
-        name: pod_id
+      - name: pod_id
         in: path
+        required: true
+        schema:
+          type: string
+          title: Pod Id
+      - name: include_configs
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Include full config_content for volume mounts using field.
+            Default: false (shows placeholder with size)'
+          default: false
+          title: Include Configs
+        description: 'Include full config_content for volume mounts using field. Default:
+          false (shows placeholder with size)'
+      - name: resolve_secrets
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: 'Resolve and show actual secret values (admin only). Default:
+            false. Use to preview how secrets will be interpolated.'
+          default: false
+          title: Resolve Secrets
+        description: 'Resolve and show actual secret values (admin only). Default:
+          false. Use to preview how secrets will be interpolated.'
       responses:
         '200':
           description: Successful Response
@@ -1573,11 +2216,11 @@ paths:
         Returns user accessible credentials.'
       operationId: get_pod_credentials
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1611,11 +2254,11 @@ paths:
         Returns pod stdout logs and action logs.'
       operationId: get_pod_logs
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1647,11 +2290,11 @@ paths:
         Returns all pod permissions.'
       operationId: get_pod_permissions
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1669,23 +2312,28 @@ paths:
       tags:
       - Permissions
       summary: set_pod_permission
-      description: 'Set a permission for a pod.
-
-
-        Returns updated pod permissions.'
+      description: "Set a permission for a pod.\n\nPermission formats:\n- username:LEVEL\
+        \ - Standard user permission (e.g., 'jsmith:READ')\n- tenant.<tenant_id>:READ\
+        \ - Cross-tenant auth permission. Allows users from <tenant_id> to authenticate\n\
+        \  to this pod via tapis_auth. Only settable by admins. Must use READ level.\
+        \ ex. tenant.public, tenant.dev\n\nNotes:\n- 'tenant.*' permissions require\
+        \ admin privileges (like '**' on templates)\n- 'tenant.*' permissions only\
+        \ support READ level (they gate cross-tenant auth access, not authorization)\n\
+        - There are 3 levels of permissions, READ, USER, and ADMIN.\n\nReturns updated\
+        \ pod permissions."
       operationId: set_pod_permission
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/SetPermission'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1734,17 +2382,17 @@ paths:
         - Execution duration'
       operationId: exec_pod_commands
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/ExecutePodCommands'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -1762,22 +2410,148 @@ paths:
       tags:
       - Pods
       summary: Upload a file directly into the pod's filesystem
-      description: Upload a file to a specific path inside the pod using Kubernetes
-        exec/copy (chunked streaming, no temp file).
+      description: 'Upload a file to a specific path inside the pod using Kubernetes
+        exec.
+
+
+        Notes:
+
+        - Pod must have /bin/sh available (most standard images include this)
+
+        - Distroless or minimal images without a shell will not work with this endpoint.'
       operationId: upload_to_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           type: string
           title: Pod Id
-        name: pod_id
-        in: path
       requestBody:
+        required: true
         content:
           multipart/form-data:
             schema:
               $ref: '#/components/schemas/Body_upload_to_pod'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/{pod_id}/list_files{url_path}:
+    get:
+      tags:
+      - Pods
+      summary: List files in the pod's filesystem
+      description: 'List files and directories at a specific path inside the pod using
+        Kubernetes exec.
+
+
+        Path options (use one, not both):
+
+        - URL path: Relative paths only (e.g., /list_files/mydir -> "mydir")
+
+        - Query parameter: Absolute paths allowed (e.g., ?path=/tmp -> "/tmp")
+
+
+        Notes:
+
+        - Pod must have /bin/sh and ls available (most standard images include these)
+
+        - Distroless or minimal images without a shell will return a 500 error.'
+      operationId: list_files_in_pod
+      parameters:
+      - name: pod_id
+        in: path
         required: true
+        schema:
+          type: string
+          description: Unique identifier for the pod.
+          title: Pod Id
+        description: Unique identifier for the pod.
+      - name: url_path
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Path to list files from inside the pod.
+          title: Url Path
+        description: Path to list files from inside the pod.
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+          description: Alternative query parameter for path.
+          title: Path
+        description: Alternative query parameter for path.
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+  /pods/{pod_id}/download_from_pod{url_path}:
+    get:
+      tags:
+      - Pods
+      summary: Download a file from the pod's filesystem
+      description: 'Download a file from a specific path inside the pod using Kubernetes
+        exec.
+
+
+        Path options (use one, not both):
+
+        - URL path: Relative paths only (e.g., /download_from_pod/myfile.txt -> "myfile.txt")
+
+        - Query parameter: Absolute paths allowed (e.g., ?path=/tmp/myfile.txt ->
+        "/tmp/myfile.txt")
+
+
+        Notes:
+
+        - Pod must have /bin/sh and base64 available (most standard images include
+        these)
+
+        - Distroless or minimal images without a shell or base64 will not work with
+        this endpoint.'
+      operationId: download_from_pod
+      parameters:
+      - name: pod_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Unique identifier for the pod.
+          title: Pod Id
+        description: Unique identifier for the pod.
+      - name: url_path
+        in: path
+        required: true
+        schema:
+          type: string
+          description: Path to the file inside the pod to download.
+          title: Url Path
+        description: Path to the file inside the pod to download.
+      - name: path
+        in: query
+        required: false
+        schema:
+          type: string
+          title: Path
       responses:
         '200':
           description: Successful Response
@@ -1801,16 +2575,16 @@ paths:
         Returns updated pod permissions.'
       operationId: delete_pod_permission
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
+      - name: user
         in: path
-      - required: true
+        required: true
         schema:
           title: User
-        name: user
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1841,11 +2615,11 @@ paths:
         Returns updated pod object.'
       operationId: stop_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1875,11 +2649,11 @@ paths:
         Returns updated pod object.'
       operationId: start_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -1913,18 +2687,18 @@ paths:
         Returns updated pod object.'
       operationId: restart_pod
       parameters:
-      - required: true
+      - name: pod_id
+        in: path
+        required: true
         schema:
           title: Pod Id
-        name: pod_id
-        in: path
-      - required: false
+      - name: grab_latest_template_tag
+        in: query
+        required: false
         schema:
           type: boolean
-          title: Grab Latest Template Tag
           default: false
-        name: grab_latest_template_tag
-        in: query
+          title: Grab Latest Template Tag
       responses:
         '200':
           description: Successful Response
@@ -1955,17 +2729,17 @@ paths:
         Return the template tag object.'
       operationId: save_pod_as_template_tag
       parameters:
-      - required: true
+      - name: pod_id_net
+        in: path
+        required: true
         schema:
           title: Pod Id Net
-        name: pod_id_net
-        in: path
       requestBody:
+        required: true
         content:
           application/json:
             schema:
               $ref: '#/components/schemas/NewTemplateTagFromPod'
-        required: true
       responses:
         '200':
           description: Successful Response
@@ -2005,23 +2779,29 @@ paths:
         \ stanza, and users gets to fastapi hello world response.\n\nusers can specify:\n\
         \ - tapis_auth=True/False - Turns on auth\n - tapis_auth_response_headers\
         \ - dict[str] - headers to set on response and their values\n - tapis_auth_allowed_users\
-        \ - list[str] - list of tapis users allowed to access pod\n - tapis_auth_return_path\
-        \ - str - uri to return to after auth, default is \"passthrough\", which we\
-        \ save in cookies(?) and return to. x-forwarded-host?\n\n - response headers\
-        \ need to be slightly modifiable to allow for different application requirements\n\
-        \ - for example we have to pass username, but many apps require @email.bit,\
-        \ so user must be able to append to user.\n - tapis_auth_response_headers:\
+        \ - list[str] - list of tapis users or permission-based groups allowed to\
+        \ access pod.\n   Supports literal usernames, \"*\" (all authenticated users),\
+        \ and special group strings:\n     AUTHORIZED_READS  -> users with READ or\
+        \ higher permission on the pod\n     AUTHORIZED_USERS  -> users with USER\
+        \ or higher permission on the pod (default)\n     AUTHORIZED_ADMINS -> users\
+        \ with ADMIN or higher (including APPROVEDADMIN) permission on the pod\n \
+        \  Groups resolve against the pod's permissions list at auth time.\n   Can\
+        \ mix groups with literal usernames, e.g. [\"AUTHORIZED_ADMINS\", \"guest_user\"\
+        ].\n - tapis_auth_return_path - str - uri to return to after auth, default\
+        \ is \"passthrough\", which we save in cookies(?) and return to. x-forwarded-host?\n\
+        \n - response headers need to be slightly modifiable to allow for different\
+        \ application requirements\n - for example we have to pass username, but many\
+        \ apps require @email.bit, so user must be able to append to user.\n - tapis_auth_response_headers:\
         \ {\"X-Tapis-Username\": \"<<tapisusername>>@tapis.io\", \"FROM\": \"pods\
         \ auth endpoint from <<tenant>>.<<site>>\", \"OAUTH2_USERNAME_KEY\": \"username\"\
-        }\n\n - tapis_auth_allowed_users, checks username against .lower() of username\
-        \ list to make sure it's in list. otherwise deny"
+        }"
       operationId: pod_auth
       parameters:
-      - required: true
+      - name: pod_id_net
+        in: path
+        required: true
         schema:
           title: Pod Id Net
-        name: pod_id_net
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -2042,11 +2822,11 @@ paths:
       summary: pod_auth_callback
       operationId: pod_auth_callback
       parameters:
-      - required: true
+      - name: pod_id_net
+        in: path
+        required: true
         schema:
           title: Pod Id Net
-        name: pod_id_net
-        in: path
       responses:
         '200':
           description: Successful Response
@@ -2121,6 +2901,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2147,6 +2928,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2183,18 +2965,24 @@ components:
           description: List of commands to run in pod. ex. `['sleep 5000', 'ls -l']`
             or `[['sleep', '5000'], ['ls', '-l']]
         total_timeout:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Total Timeout
           description: Total time (sec) to wait for all commands to finish. Default
             300 seconds.
           default: 300
         command_timeout:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Command Timeout
           description: Time (sec) to wait for each command to finish. Default 60 seconds.
           default: 60
         fail_on_non_success:
-          type: boolean
+          anyOf:
+          - type: boolean
+          - type: 'null'
           title: Fail On Non Success
           description: If True, will fail if any command does not return 0. Default
             True.
@@ -2245,6 +3033,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2273,6 +3062,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2308,6 +3098,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2334,6 +3125,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2372,11 +3164,13 @@ components:
           description: Description of image.
           default: ''
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this image was created.
-          default: '2025-05-15T00:28:39.897690'
+          default: '2026-03-19T18:18:38.411049'
         added_by:
           type: string
           title: Added By
@@ -2394,6 +3188,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2434,6 +3229,163 @@ components:
       additionalProperties: false
       type: object
       title: LogsModel
+    Networking:
+      properties:
+        protocol:
+          type: string
+          title: Protocol
+          description: Which network protocol to use. `http`, `tcp`, `postgres`, or
+            `local_only`. `local_only` is only accessible from within the cluster.
+          default: http
+        port:
+          type: integer
+          title: Port
+          description: Pod port to expose via networking.url in this networking object.
+          default: 5000
+        url:
+          type: string
+          title: Url
+          description: URL used to access the port of the pod defined in this networking
+            object. Generated by service.
+          default: ''
+        ip_allow_list:
+          items:
+            type: string
+          type: array
+          title: Ip Allow List
+          description: List of IPs that are allowed to access this specific pod port.
+            If empty, all IPs are allowed. ex. ['127.0.0.1/32', '192.168.1.7']
+          default: []
+        tapis_auth:
+          type: boolean
+          title: Tapis Auth
+          description: If true, will require Tapis auth to access the pod.
+          default: false
+        tapis_auth_response_headers:
+          additionalProperties:
+            type: string
+          type: object
+          title: Tapis Auth Response Headers
+          description: Specification of headers to forward to the pod when using Tapis
+            auth.
+          default: {}
+        tapis_auth_allowed_users:
+          items:
+            type: string
+          type: array
+          title: Tapis Auth Allowed Users
+          description: 'List of users allowed to access the pod when using Tapis auth.
+            Supports literal usernames, ''*'' (all users), and permission-based groups:
+            ''AUTHORIZED_READS'' (READ+), ''AUTHORIZED_USERS'' (USER+), ''AUTHORIZED_ADMINS''
+            (ADMIN+, includes APPROVEDADMIN). Groups resolve against the pod''s permissions
+            list.'
+          default:
+          - AUTHORIZED_USERS
+        tapis_auth_return_path:
+          type: string
+          title: Tapis Auth Return Path
+          description: Path to redirect to when accessing the pod via Tapis auth.
+          default: /
+        tapis_auth_excluded_paths:
+          items:
+            type: string
+          type: array
+          title: Tapis Auth Excluded Paths
+          description: List of PathPrefix patterns to exclude from Tapis auth (no
+            forwardAuth). Useful for static assets that don't need auth. ex. ['/assets',
+            '/static', '/_app']
+          default: []
+        tapis_auth_excluded_path_regex:
+          items:
+            type: string
+          type: array
+          title: Tapis Auth Excluded Path Regex
+          description: List of PathRegexp patterns to exclude from Tapis auth. ex.
+            ['\\.(js|css|ico|png|jpg|jpeg|webp|gif|svg|woff2?|ttf|map)$']
+          default: []
+        cors_allow_origins:
+          items:
+            type: string
+          type: array
+          title: Cors Allow Origins
+          description: List of CORS allowed origins. ex. ['https://tacc.develop.tapis.io',
+            'https://tacc.tapis.io']
+          default: []
+        cors_allow_methods:
+          items:
+            type: string
+          type: array
+          title: Cors Allow Methods
+          description: List of CORS allowed methods. ex. ['GET', 'POST', 'PUT', 'DELETE']
+          default: []
+        cors_allow_headers:
+          items:
+            type: string
+          type: array
+          title: Cors Allow Headers
+          description: List of CORS allowed headers. ex. ['Content-Type', 'X-Tapis-Token']
+          default: []
+        cors_allow_credentials:
+          type: boolean
+          title: Cors Allow Credentials
+          description: Boolean to allow credentials to be sent with CORS requests.
+          default: false
+        cors_max_age:
+          type: integer
+          title: Cors Max Age
+          description: Max age of CORS preflight requests in seconds.
+          default: 100
+        tapis_ui_uri:
+          type: string
+          title: Tapis Ui Uri
+          description: Path to redirect to when accessing the pod via Tapis UI.
+          default: ''
+        tapis_ui_uri_redirect:
+          type: boolean
+          title: Tapis Ui Uri Redirect
+          description: If true, will redirect to the tapis_ui_uri when accessing the
+            pod via Tapis UI. Otherwise, just read-only uri.
+          default: false
+        tapis_ui_uri_description:
+          type: string
+          title: Tapis Ui Uri Description
+          description: Describing where the tapis_ui_uri will redirect to.
+          default: ''
+        proxy_compression:
+          type: boolean
+          title: Proxy Compression
+          description: Enable Traefik compress middleware for this HTTP endpoint.
+            Enabled by default for all HTTP protocol endpoints.
+          default: true
+        proxy_compression_encodings:
+          items:
+            type: string
+          type: array
+          title: Proxy Compression Encodings
+          description: 'Ordered list of compression encodings by priority. Valid values:
+            ''zstd'', ''br'', ''gzip''.'
+          default:
+          - zstd
+          - br
+          - gzip
+        proxy_compression_excluded_content_types:
+          items:
+            type: string
+          type: array
+          title: Proxy Compression Excluded Content Types
+          description: Content types to exclude from compression. Already-compressed
+            formats (images, video, archives) are excluded automatically. Set explicit
+            types here to add additional exclusions.
+          default: []
+        proxy_compression_min_response_body_bytes:
+          type: integer
+          title: Proxy Compression Min Response Body Bytes
+          description: Minimum response body size in bytes before compression is applied.
+            Responses smaller than this are not compressed.
+          default: 1024
+      additionalProperties: false
+      type: object
+      title: Networking
     NewImage:
       properties:
         image:
@@ -2483,23 +3435,37 @@ components:
           description: Description of this pod.
           default: ''
         command:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Command
           description: Command to run in pod. ex. `["sleep", "5000"]` or `["/bin/bash",
             "-c", "(exec myscript.sh)"]`
         arguments:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Arguments
           description: Arguments for the Pod's command.
         environment_variables:
+          additionalProperties: true
           type: object
           title: Environment Variables
-          description: Environment variables to inject into k8 pod; Only for custom
-            pods.
+          description: Environment variables to inject into k8 pod. Use `${pods:secrets:KEY}`
+            to reference secret_map entries.
+          default: {}
+        secret_map:
+          additionalProperties:
+            type: string
+          type: object
+          title: Secret Map
+          description: 'Map of keys to secret values. Syntax: ${secret:name} (user
+            secret), ${secret:user:name} (explicit owner). Reference in environment_variables
+            via ${pods:secrets:KEY}. Resolved at pod start.'
           default: {}
         status_requested:
           type: string
@@ -2508,11 +3474,15 @@ components:
           default: 'ON'
         volume_mounts:
           additionalProperties:
-            $ref: '#/components/schemas/models_pods__VolumeMount'
+            anyOf:
+            - $ref: '#/components/schemas/VolumeMount'
+            - type: 'null'
           type: object
           title: Volume Mounts
-          description: 'Key: Volume name. Value: List of strs specifying volume folders/files
-            to mount in pod'
+          description: 'Volume mounts keyed by mount_path. Values are VolumeMount
+            objects (see schema) or null (to remove inherited mount). Ex: {"/data":
+            {"type": "tapisvolume", "source_id": "myvolume"}, "/etc/config.ini": {"type":
+            "ephemeral", "config_content": "key=value"}}'
           default: {}
         time_to_stop_default:
           type: integer
@@ -2521,13 +3491,15 @@ components:
             unlimited. 12 hour default.
           default: 43200
         time_to_stop_instance:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Instance
           description: Time (sec) for pod to run from instance start. Reset each time
             instance is started. -1 for unlimited. None uses default.
         networking:
           additionalProperties:
-            $ref: '#/components/schemas/models_pods__Networking'
+            $ref: '#/components/schemas/Networking'
           type: object
           title: Networking
           description: 'Networking information. `{"url_suffix": {"protocol": "http"  "tcp",
@@ -2537,9 +3509,7 @@ components:
               protocol: http
               port: 5000
         resources:
-          allOf:
-          - $ref: '#/components/schemas/models_pods__Resources'
-          title: Resources
+          $ref: '#/components/schemas/models_pods__Resources'
           description: 'Pod resource management `{"cpu_limit": 3000, "mem_limit":
             3000, "cpu_request": 500, "mem_limit": 500, "gpus": 0}`'
           default: {}
@@ -2548,12 +3518,67 @@ components:
           title: Compute Queue
           description: Queue to run pod in. `default` is the default queue.
           default: default
+        template_overrides:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Template Overrides
+          description: 'Partial overrides for template values. Override volume_mounts
+            or secret_map values without rewriting full template field. Ex: {"volume_mounts":
+            {"/data": {"source_id": "my-vol"}}, "secret_map": {"DB_PASS": "${secret:mypass}"}}'
       additionalProperties: false
       type: object
       required:
       - pod_id
       title: NewPod
       description: Object with fields that users are allowed to specify for the Pod
+        class.
+    NewSecret:
+      properties:
+        secret_id:
+          type: string
+          title: Secret Id
+          description: Name of the secret.
+        scope:
+          type: string
+          title: Scope
+          description: 'Scope of secret: ''user'' or ''pod'''
+          default: user
+        pod_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pod Id
+          description: Pod ID if scope is 'pod'
+        description:
+          type: string
+          title: Description
+          description: Description of this secret.
+          default: ''
+        readable:
+          type: boolean
+          title: Readable
+          description: If True, secret value can be retrieved via GET /secrets/{id}/value.
+            Pod injection always works regardless of this setting.
+          default: true
+        writable:
+          type: boolean
+          title: Writable
+          description: If True, secret value can be updated via PUT or POST recreation.
+            If False, secret is write-once.
+          default: true
+        secret_value:
+          type: string
+          title: Secret Value
+          description: The actual secret value to store.
+      additionalProperties: false
+      type: object
+      required:
+      - secret_id
+      - secret_value
+      title: NewSecret
+      description: Object with fields that users are allowed to specify for the Secret
         class.
     NewSnapshot:
       properties:
@@ -2636,9 +3661,7 @@ components:
     NewTemplateTag:
       properties:
         pod_definition:
-          allOf:
-          - $ref: '#/components/schemas/TemplateTagPodDefinition'
-          title: Pod Definition
+          $ref: '#/components/schemas/TemplateTagPodDefinition'
           description: Pod definition for this template tag.
         commit_message:
           type: string
@@ -2722,6 +3745,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2747,6 +3771,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2773,6 +3798,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2798,6 +3824,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2823,6 +3850,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2866,23 +3894,37 @@ components:
           description: Description of this pod.
           default: ''
         command:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Command
           description: Command to run in pod. ex. `["sleep", "5000"]` or `["/bin/bash",
             "-c", "(exec myscript.sh)"]`
         arguments:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Arguments
           description: Arguments for the Pod's command.
         environment_variables:
+          additionalProperties: true
           type: object
           title: Environment Variables
-          description: Environment variables to inject into k8 pod; Only for custom
-            pods.
+          description: Environment variables to inject into k8 pod. Use `${pods:secrets:KEY}`
+            to reference secret_map entries.
+          default: {}
+        secret_map:
+          additionalProperties:
+            type: string
+          type: object
+          title: Secret Map
+          description: 'Map of keys to secret values. Syntax: ${secret:name} (user
+            secret), ${secret:user:name} (explicit owner). Reference in environment_variables
+            via ${pods:secrets:KEY}. Resolved at pod start.'
           default: {}
         status_requested:
           type: string
@@ -2891,11 +3933,15 @@ components:
           default: 'ON'
         volume_mounts:
           additionalProperties:
-            $ref: '#/components/schemas/models_pods__VolumeMount'
+            anyOf:
+            - $ref: '#/components/schemas/VolumeMount'
+            - type: 'null'
           type: object
           title: Volume Mounts
-          description: 'Key: Volume name. Value: List of strs specifying volume folders/files
-            to mount in pod'
+          description: 'Volume mounts keyed by mount_path. Values are VolumeMount
+            objects (see schema) or null (to remove inherited mount). Ex: {"/data":
+            {"type": "tapisvolume", "source_id": "myvolume"}, "/etc/config.ini": {"type":
+            "ephemeral", "config_content": "key=value"}}'
           default: {}
         time_to_stop_default:
           type: integer
@@ -2904,13 +3950,15 @@ components:
             unlimited. 12 hour default.
           default: 43200
         time_to_stop_instance:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Instance
           description: Time (sec) for pod to run from instance start. Reset each time
             instance is started. -1 for unlimited. None uses default.
         networking:
           additionalProperties:
-            $ref: '#/components/schemas/models_pods__Networking'
+            $ref: '#/components/schemas/Networking'
           type: object
           title: Networking
           description: 'Networking information. `{"url_suffix": {"protocol": "http"  "tcp",
@@ -2920,9 +3968,7 @@ components:
               protocol: http
               port: 5000
         resources:
-          allOf:
-          - $ref: '#/components/schemas/models_pods__Resources'
-          title: Resources
+          $ref: '#/components/schemas/models_pods__Resources'
           description: 'Pod resource management `{"cpu_limit": 3000, "mem_limit":
             3000, "cpu_request": 500, "mem_limit": 500, "gpus": 0}`'
           default: {}
@@ -2931,9 +3977,20 @@ components:
           title: Compute Queue
           description: Queue to run pod in. `default` is the default queue.
           default: default
+        template_overrides:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Template Overrides
+          description: 'Partial overrides for template values. Override volume_mounts
+            or secret_map values without rewriting full template field. Ex: {"volume_mounts":
+            {"/data": {"source_id": "my-vol"}}, "secret_map": {"DB_PASS": "${secret:mypass}"}}'
         time_to_stop_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Time To Stop Ts
           description: Time (UTC) that this pod is scheduled to be stopped. Change
             with time_to_stop_instance.
@@ -2943,23 +4000,30 @@ components:
           description: Current status of pod.
           default: STOPPED
         status_container:
+          additionalProperties: true
           type: object
           title: Status Container
           description: Status of container if exists. Gives phase.
           default: {}
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this pod was created.
         update_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Update Ts
           description: Time (UTC) that this pod was updated.
         start_instance_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Start Instance Ts
           description: Time (UTC) that this pod instance was started.
       additionalProperties: false
@@ -2974,6 +4038,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -2996,12 +4061,182 @@ components:
       - status
       - version
       title: PodsResponse
+    SecretDeleteResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          type: string
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: SecretDeleteResponse
+    SecretResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          $ref: '#/components/schemas/SecretResponseModel'
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: SecretResponse
+    SecretResponseModel:
+      properties:
+        secret_id:
+          type: string
+          title: Secret Id
+          description: Name of the secret.
+        scope:
+          type: string
+          title: Scope
+          description: 'Scope of secret: ''user'' or ''pod'''
+          default: user
+        pod_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Pod Id
+          description: Pod ID if scope is 'pod'
+        description:
+          type: string
+          title: Description
+          description: Description of this secret.
+          default: ''
+        readable:
+          type: boolean
+          title: Readable
+          description: If True, secret value can be retrieved via GET /secrets/{id}/value.
+            Pod injection always works regardless of this setting.
+          default: true
+        writable:
+          type: boolean
+          title: Writable
+          description: If True, secret value can be updated via PUT or POST recreation.
+            If False, secret is write-once.
+          default: true
+        sk_secret_name:
+          type: string
+          title: Sk Secret Name
+          description: Full secret name used in SK (prefixed).
+          default: ''
+        creation_ts:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Creation Ts
+          description: Time (UTC) that this secret was created.
+        added_by:
+          type: string
+          title: Added By
+          description: User who added this secret.
+          default: ''
+      additionalProperties: false
+      type: object
+      required:
+      - secret_id
+      title: SecretResponseModel
+      description: Response object for Secret class (no secret value returned).
+    SecretValueResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          additionalProperties:
+            type: string
+          type: object
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: SecretValueResponse
+      description: Response for getting the actual secret value.
+    SecretsResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          items:
+            $ref: '#/components/schemas/SecretResponseModel'
+          type: array
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: SecretsResponse
     SetPermission:
       properties:
         user:
           type: string
           title: User
-          description: User to modify permissions for.
+          description: User to modify permissions for. Supports 'username' or 'tenant.<tenant_id>'
+            format.
         level:
           type: string
           title: Level
@@ -3020,6 +4255,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3045,6 +4281,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3115,13 +4352,17 @@ components:
           description: Current status of snapshot.
           default: REQUESTED
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this snapshot was created.
         update_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Update Ts
           description: Time (UTC) that this snapshot was updated.
       additionalProperties: false
@@ -3138,6 +4379,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3166,6 +4408,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3192,6 +4435,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3217,6 +4461,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3261,13 +4506,17 @@ components:
           description: If set, metadata message to give users of this template.
           default: ''
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this template was created.
         update_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Update Ts
           description: Time (UTC) that this template was updated.
       additionalProperties: false
@@ -3282,9 +4531,7 @@ components:
           title: Template Id
           description: template_id this tag is linked to
         pod_definition:
-          allOf:
-          - $ref: '#/components/schemas/TemplateTagPodDefinition'
-          title: Pod Definition
+          $ref: '#/components/schemas/TemplateTagPodDefinition'
           description: Pod definition for this template.
           default: {}
         commit_message:
@@ -3297,6 +4544,16 @@ components:
           title: Tag
           description: Tag for this template. Default is 'latest'.
           default: latest
+        description:
+          type: string
+          title: Description
+          description: Description of template tag.
+          default: ''
+        archive_message:
+          type: string
+          title: Archive Message
+          description: If set, metadata message to give users of this template tag.
+          default: ''
         tag_timestamp:
           type: string
           title: Tag Timestamp
@@ -3308,79 +4565,226 @@ components:
           description: User who added this template tag.
           default: ''
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this template tag was created.
+        tenant_id:
+          type: string
+          title: Tenant Id
+          description: Tapis tenant used during creation of this template tag.
+          default: ''
+        site_id:
+          type: string
+          title: Site Id
+          description: Tapis site used during creation of this template tag.
+          default: ''
       additionalProperties: false
       type: object
       required:
       - template_id
       title: TemplateTag
+    TemplateTagDeleteResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - status
+      - version
+      title: TemplateTagDeleteResponse
+      description: Response type for delete operations that may return None result
+        on error.
+    TemplateTagDependencyInfo:
+      properties:
+        template_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Template Id
+          description: Template ID this tag belongs to.
+        tag_timestamp:
+          type: string
+          title: Tag Timestamp
+          description: Tag timestamp identifier.
+          default: ''
+        full_tag:
+          type: string
+          title: Full Tag
+          description: Full tag reference (template_id:tag@timestamp).
+          default: ''
+        dependant_pods:
+          items:
+            type: string
+          type: array
+          title: Dependant Pods
+          description: List of pod IDs that depend on this template tag.
+          default: []
+        dependant_pod_count:
+          type: integer
+          title: Dependant Pod Count
+          description: Number of pods that depend on this template tag.
+          default: 0
+        dependant_tags:
+          items:
+            type: string
+          type: array
+          title: Dependant Tags
+          description: List of template tag timestamps that depend on this template
+            tag.
+          default: []
+        dependant_tags_count:
+          type: integer
+          title: Dependant Tags Count
+          description: Number of template tags that depend on this template tag.
+          default: 0
+      additionalProperties: false
+      type: object
+      title: TemplateTagDependencyInfo
+      description: Dependency information for a single template tag.
+    TemplateTagDependents:
+      properties:
+        dependant_pods:
+          items:
+            type: string
+          type: array
+          title: Dependant Pods
+          description: List of pod IDs that depend on this template tag.
+          default: []
+        dependant_pod_count:
+          type: integer
+          title: Dependant Pod Count
+          description: Number of pods that depend on this template tag.
+          default: 0
+        dependant_tags:
+          items:
+            type: string
+          type: array
+          title: Dependant Tags
+          description: List of template tag timestamps that depend on this template
+            tag.
+          default: []
+        dependant_tags_count:
+          type: integer
+          title: Dependant Tags Count
+          description: Number of template tags that depend on this template tag.
+          default: 0
+      additionalProperties: false
+      type: object
+      title: TemplateTagDependents
+      description: Dependency information for a template tag.
     TemplateTagPodDefinition:
       properties:
         image:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Image
           description: Which docker image to use, must be on allowlist, check /pods/images
             for list.
         template:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Template
           description: Name of template to base this template off of.
         description:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Description
           description: Description of this pod.
         command:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Command
           description: Command to run in pod. ex. `["sleep", "5000"]` or `["/bin/bash",
             "-c", "(exec myscript.sh)"]`
         arguments:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Arguments
           description: Arguments for the Pod's command.
         environment_variables:
+          additionalProperties: true
           type: object
           title: Environment Variables
-          description: Environment variables to inject into k8 pod; Only for custom
-            pods.
+          description: Environment variables to inject into pod. Use `${pods:secrets:KEY}`
+            to reference secret_map entries.
+          default: {}
+        secret_map:
+          additionalProperties:
+            type: string
+          type: object
+          title: Secret Map
+          description: Map of keys to secret references or placeholders. Use ${secret:name}
+            for user secrets, ${pods:default:val:?desc} for placeholders with defaults,
+            ${:?desc} for required placeholders. Secrets resolved at pod start.
           default: {}
         volume_mounts:
           additionalProperties:
-            $ref: '#/components/schemas/models_templates_tags__VolumeMount'
+            anyOf:
+            - $ref: '#/components/schemas/VolumeMount'
+            - type: 'null'
           type: object
           title: Volume Mounts
-          description: 'Key: Volume name. Value: List of strs specifying volume folders/files
-            to mount in pod'
+          description: 'Volume mounts keyed by mount_path. For templates, tapisvolume/tapissnapshot
+            MUST use placeholder source_id (e.g., "${:?Description}"). Ex: {"/data":
+            {"type": "tapisvolume", "source_id": "${:?User data volume}"}, "/etc/config.ini":
+            {"type": "ephemeral", "config_content": "key=value"}}'
           default: {}
         time_to_stop_default:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Default
           description: Default time (sec) for pod to run from instance start. -1 for
             unlimited. 12 hour default.
         time_to_stop_instance:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Instance
           description: Time (sec) for pod to run from instance start. Reset each time
             instance is started. -1 for unlimited. None uses default.
         networking:
           additionalProperties:
-            $ref: '#/components/schemas/models_templates_tags__Networking'
+            $ref: '#/components/schemas/Networking'
           type: object
           title: Networking
           description: 'Networking information. `{"url_suffix": {"protocol": "http"  "tcp",
             "port": int}}`'
           default: {}
         resources:
-          allOf:
-          - $ref: '#/components/schemas/models_templates_tags__Resources'
-          title: Resources
+          $ref: '#/components/schemas/models_templates_tags__Resources'
           description: 'Pod resource management `{"cpu_limit": 3000, "mem_limit":
             3000, "cpu_request": 500, "mem_limit": 500, "gpus": 0}`'
           default: {}
@@ -3398,6 +4802,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3417,12 +4822,81 @@ components:
       - status
       - version
       title: TemplateTagResponse
+    TemplateTagWithDependents:
+      properties:
+        template_id:
+          type: string
+          title: Template Id
+          description: template_id this tag is linked to
+        pod_definition:
+          $ref: '#/components/schemas/TemplateTagPodDefinition'
+          description: Pod definition for this template.
+          default: {}
+        commit_message:
+          type: string
+          title: Commit Message
+          description: Commit message for this template tag.
+          default: ''
+        tag:
+          type: string
+          title: Tag
+          description: Tag for this template. Default is 'latest'.
+          default: latest
+        description:
+          type: string
+          title: Description
+          description: Description of template tag.
+          default: ''
+        archive_message:
+          type: string
+          title: Archive Message
+          description: If set, metadata message to give users of this template tag.
+          default: ''
+        tag_timestamp:
+          type: string
+          title: Tag Timestamp
+          description: tag@timestamp for this template tag.
+          default: ''
+        added_by:
+          type: string
+          title: Added By
+          description: User who added this template tag.
+          default: ''
+        creation_ts:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Creation Ts
+          description: Time (UTC) that this template tag was created.
+        tenant_id:
+          type: string
+          title: Tenant Id
+          description: Tapis tenant used during creation of this template tag.
+          default: ''
+        site_id:
+          type: string
+          title: Site Id
+          description: Tapis site used during creation of this template tag.
+          default: ''
+        dependents:
+          anyOf:
+          - $ref: '#/components/schemas/TemplateTagDependents'
+          - type: 'null'
+          description: Dependency information (only present when include_dependencies=true).
+      additionalProperties: true
+      type: object
+      required:
+      - template_id
+      title: TemplateTagWithDependents
+      description: Template tag with optional dependency information.
     TemplateTagsResponse:
       properties:
         message:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3445,12 +4919,122 @@ components:
       - status
       - version
       title: TemplateTagsResponse
+    TemplateTagsWithDependentsResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          items:
+            $ref: '#/components/schemas/TemplateTagWithDependents'
+          type: array
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: TemplateTagsWithDependentsResponse
+      description: Response type for template tags list with optional dependency information.
+    TemplateWithDependentsModel:
+      properties:
+        template_id:
+          type: string
+          title: Template Id
+          description: Name of template.
+        description:
+          type: string
+          title: Description
+          description: Description of template.
+          default: ''
+        metatags:
+          items:
+            type: string
+          type: array
+          title: Metatags
+          description: Metadata tags for additional search/listing functionality for
+            the template.
+          default: []
+        archive_message:
+          type: string
+          title: Archive Message
+          description: If set, metadata message to give users of this template.
+          default: ''
+        creation_ts:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Creation Ts
+          description: Time (UTC) that this template was created.
+        update_ts:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+          title: Update Ts
+          description: Time (UTC) that this template was updated.
+        tag_dependents:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/TemplateTagDependencyInfo'
+            type: array
+          - type: 'null'
+          title: Tag Dependents
+          description: List of tag dependency information (only present when include_dependencies=true).
+      additionalProperties: true
+      type: object
+      required:
+      - template_id
+      title: TemplateWithDependentsModel
+      description: Template model with optional tag dependency information.
+    TemplateWithDependentsResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          $ref: '#/components/schemas/TemplateWithDependentsModel'
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: TemplateWithDependentsResponse
+      description: Response type for a single template with optional dependency information.
     TemplatesResponse:
       properties:
         message:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3473,54 +5057,154 @@ components:
       - status
       - version
       title: TemplatesResponse
+    TemplatesWithDependentsResponse:
+      properties:
+        message:
+          type: string
+          title: Message
+        metadata:
+          additionalProperties: true
+          type: object
+          title: Metadata
+        result:
+          items:
+            $ref: '#/components/schemas/TemplateWithDependentsModel'
+          type: array
+          title: Result
+        status:
+          type: string
+          title: Status
+        version:
+          type: string
+          title: Version
+      additionalProperties: false
+      type: object
+      required:
+      - message
+      - metadata
+      - result
+      - status
+      - version
+      title: TemplatesWithDependentsResponse
+      description: Response type for list of templates with optional dependency information.
+    UpdateImage:
+      properties:
+        tenants:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Tenants
+          description: Tenants that can use this image.
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Description of image.
+      additionalProperties: false
+      type: object
+      title: UpdateImage
     UpdatePod:
       properties:
-        description:
+        image:
           type: string
+          title: Image
+          description: Which docker image to use, must be on allowlist, check /pods/images
+            for list.
+          default: ''
+        template:
+          type: string
+          title: Template
+          description: Which pod template to use as base of pod fields. User set attributes
+            will overwrite template fields.
+          default: ''
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Description
           description: Description of this pod.
           default: ''
         command:
-          items:
-            type: string
-          type: array
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
           title: Command
           description: Command to run in pod. ex. ["sleep", "5000"] or ["/bin/bash",
             "-c", "(exec myscript.sh)"]
+        arguments:
+          anyOf:
+          - items:
+              type: string
+            type: array
+          - type: 'null'
+          title: Arguments
+          description: Arguments for the Pod's command.
         environment_variables:
-          type: object
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
           title: Environment Variables
-          description: Environment variables to inject into k8 pod; Only for custom
-            pods.
+          description: Environment variables to inject into k8 pod. Use `${pods:secrets:KEY}`
+            to reference secret_map entries.
           default: {}
+        secret_map:
+          anyOf:
+          - additionalProperties:
+              type: string
+            type: object
+          - type: 'null'
+          title: Secret Map
+          description: 'Map of keys to secret values. Syntax: ${secret:name} (user
+            secret), ${secret:user:name} (explicit owner). Reference in environment_variables
+            via ${pods:secrets:KEY}. Resolved at pod start.'
         status_requested:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Status Requested
           description: Status requested by user, `ON`, `OFF`, or `RESTART`.
           default: 'ON'
         volume_mounts:
-          additionalProperties:
-            $ref: '#/components/schemas/models_pods__VolumeMount'
-          type: object
+          anyOf:
+          - additionalProperties:
+              anyOf:
+              - $ref: '#/components/schemas/VolumeMount'
+              - type: 'null'
+            type: object
+          - type: 'null'
           title: Volume Mounts
-          description: 'Key: Volume name. Value: List of strs specifying volume folders/files
-            to mount in pod'
+          description: 'Volume mounts keyed by mount_path. Values are VolumeMount
+            objects (see schema) or null (to remove inherited mount). Ex: {"/data":
+            {"type": "tapisvolume", "source_id": "myvolume"}, "/etc/config.ini": {"type":
+            "ephemeral", "config_content": "key=value"}}'
           default: {}
         time_to_stop_default:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Default
           description: Default time (sec) for pod to run from instance start. -1 for
             unlimited. 12 hour default.
           default: 43200
         time_to_stop_instance:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Time To Stop Instance
           description: Time (sec) for pod to run from instance start. Reset each time
             instance is started. -1 for unlimited. None uses default.
         networking:
-          additionalProperties:
-            $ref: '#/components/schemas/models_pods__Networking'
-          type: object
+          anyOf:
+          - additionalProperties:
+              $ref: '#/components/schemas/Networking'
+            type: object
+          - type: 'null'
           title: Networking
           description: 'Networking information. {"url_suffix": {"protocol": "http"  "tcp",
             "port": int}}'
@@ -3529,37 +5213,78 @@ components:
               protocol: http
               port: 5000
         resources:
-          allOf:
+          anyOf:
           - $ref: '#/components/schemas/models_pods__Resources'
-          title: Resources
+          - type: 'null'
           description: 'Pod resource management {"cpu_limit": 3000, "mem_limit": 3000,
             "cpu_request": 500, "mem_limit": 500, "gpu": 0}'
           default: {}
+        compute_queue:
+          type: string
+          title: Compute Queue
+          description: Queue to run pod in. `default` is the default queue.
+          default: default
+        template_overrides:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Template Overrides
+          description: 'Partial overrides for template values. Override volume_mounts
+            or secret_map values without rewriting full template field. Ex: {"volume_mounts":
+            {"/data": {"source_id": "my-vol"}}, "secret_map": {"DB_PASS": "${secret:mypass}"}}'
       additionalProperties: false
       type: object
       title: UpdatePod
       description: Object with fields that users are allowed to specify for the Pod
         class.
+    UpdateSecret:
+      properties:
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Description
+          description: Description of this secret.
+        secret_value:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Secret Value
+          description: The new secret value to store.
+      additionalProperties: false
+      type: object
+      title: UpdateSecret
+      description: Object with fields that users are allowed to update for the Secret
+        class.
     UpdateSnapshot:
       properties:
         description:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Description
           description: Description of this snapshot.
           default: ''
         size_limit:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Size Limit
           description: Size in MB to limit snapshot to. We'll start warning if you've
             gone past the limit.
           default: 1024
         cron:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Cron
           description: cron bits
           default: ''
         retention_policy:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Retention Policy
           description: retention_policy bits
           default: ''
@@ -3596,12 +5321,16 @@ components:
     UpdateVolume:
       properties:
         description:
-          type: string
+          anyOf:
+          - type: string
+          - type: 'null'
           title: Description
           description: Description of this volume.
           default: ''
         size_limit:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Size Limit
           description: Size in MB to limit volume to. We'll start warning if you've
             gone past the limit.
@@ -3632,12 +5361,104 @@ components:
       - msg
       - type
       title: ValidationError
+    VolumeMount:
+      properties:
+        type:
+          type: string
+          enum:
+          - tapisvolume
+          - tapissnapshot
+          - ephemeral
+          - pvc
+          title: Type
+          description: 'Type of mount: ''tapisvolume'', ''tapissnapshot'', ''ephemeral'',
+            or ''pvc''.'
+        source_id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Source Id
+          description: ID of the volume, snapshot, or PVC to mount. Required for tapisvolume/tapissnapshot/pvc.
+        mounted_by:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mounted By
+          description: 'Service-managed: Username who mounted this volume. Set automatically
+            when volume_mounts are created/updated.'
+        sub_path:
+          type: string
+          title: Sub Path
+          description: Sub-path within the source volume/snapshot to mount. Not used
+            for ephemeral.
+          default: ''
+        read_only:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Read Only
+          description: 'If true, mount will be read-only. Default: False for volumes/pvc,
+            True for snapshots/ephemeral.'
+        config_content:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Config Content
+          description: 'Config file content. For ephemeral: mounted as ConfigMap.
+            For tapisvolume: written to NFS. Supports ${pods:secrets:KEY} interpolation.
+            Max 1MB.'
+        config_permissions:
+          type: string
+          title: Config Permissions
+          description: Unix file permissions for config file (e.g., '0644', '0600').
+          default: '0644'
+        config_filename:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Config Filename
+          description: Filename for config file when using tapisvolume with config_content.
+            Defaults to basename of mount_path.
+        config_update_mode:
+          type: string
+          title: Config Update Mode
+          description: 'Config update behavior: ''always'' recreates config on each
+            pod start, ''once'' only creates if file/ConfigMap doesn''t exist.'
+          default: always
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: VolumeMount
+      description: 'Volume mount configuration for attaching volumes, snapshots, or
+        inline configs to pods.
+
+
+        Object-keyed structure (v3) - mount_path is the key in volume_mounts dict:
+
+        - type: One of ''tapisvolume'', ''tapissnapshot'', ''ephemeral'', ''pvc''
+
+        - source_id: Required for tapisvolume, tapissnapshot, pvc. Not used for ephemeral.
+
+        - sub_path: Optional sub-path within the source to mount (not applicable for
+        ephemeral)
+
+        - read_only: Whether mount is read-only (default varies by type)
+
+        - config_content: For ephemeral type, the inline config file content (max
+        1MB)
+
+        - config_permissions: For ephemeral type, Unix file permissions (default 0644)
+
+        - mounted_by: Service-managed field tracking which user mounted this volume
+        (set by API, not user)'
     VolumePermissionsResponse:
       properties:
         message:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3663,6 +5484,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3710,13 +5532,17 @@ components:
           description: Current status of volume.
           default: REQUESTED
         creation_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Creation Ts
           description: Time (UTC) that this volume was created.
         update_ts:
-          type: string
-          format: date-time
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
           title: Update Ts
           description: Time (UTC) that this volume was updated.
       additionalProperties: false
@@ -3731,6 +5557,7 @@ components:
           type: string
           title: Message
         metadata:
+          additionalProperties: true
           type: object
           title: Metadata
         result:
@@ -3753,111 +5580,6 @@ components:
       - status
       - version
       title: VolumesResponse
-    models_pods__Networking:
-      properties:
-        protocol:
-          type: string
-          title: Protocol
-          description: Which network protocol to use. `http`, `tcp`, `postgres`, or
-            `local_only`. `local_only` is only accessible from within the cluster.
-          default: http
-        port:
-          type: integer
-          title: Port
-          description: Pod port to expose via networking.url in this networking object.
-          default: 5000
-        url:
-          type: string
-          title: Url
-          description: URL used to access the port of the pod defined in this networking
-            object. Generated by service.
-          default: ''
-        ip_allow_list:
-          items:
-            type: string
-          type: array
-          title: Ip Allow List
-          description: List of IPs that are allowed to access this specific pod port.
-            If empty, all IPs are allowed. ex. ['127.0.0.1/32', '192.168.1.7']
-          default: []
-        tapis_auth:
-          type: boolean
-          title: Tapis Auth
-          description: If true, will require Tapis auth to access the pod.
-          default: false
-        tapis_auth_response_headers:
-          additionalProperties:
-            type: string
-          type: object
-          title: Tapis Auth Response Headers
-          description: Specification of headers to forward to the pod when using Tapis
-            auth.
-          default: {}
-        tapis_auth_allowed_users:
-          items:
-            type: string
-          type: array
-          title: Tapis Auth Allowed Users
-          description: List of users allowed to access the pod when using Tapis auth.
-            Also accepts basic regex patterns to match against.
-          default:
-          - '*'
-        tapis_auth_return_path:
-          type: string
-          title: Tapis Auth Return Path
-          description: Path to redirect to when accessing the pod via Tapis auth.
-          default: /
-        cors_allow_origins:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Origins
-          description: List of CORS allowed origins. ex. ['https://tacc.develop.tapis.io',
-            'https://tacc.tapis.io']
-          default: []
-        cors_allow_methods:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Methods
-          description: List of CORS allowed methods. ex. ['GET', 'POST', 'PUT', 'DELETE']
-          default: []
-        cors_allow_headers:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Headers
-          description: List of CORS allowed headers. ex. ['Content-Type', 'X-Tapis-Token']
-          default: []
-        cors_allow_credentials:
-          type: boolean
-          title: Cors Allow Credentials
-          description: Boolean to allow credentials to be sent with CORS requests.
-          default: false
-        cors_max_age:
-          type: integer
-          title: Cors Max Age
-          description: Max age of CORS preflight requests in seconds.
-          default: 100
-        tapis_ui_uri:
-          type: string
-          title: Tapis Ui Uri
-          description: Path to redirect to when accessing the pod via Tapis UI.
-          default: ''
-        tapis_ui_uri_redirect:
-          type: boolean
-          title: Tapis Ui Uri Redirect
-          description: If true, will redirect to the tapis_ui_uri when accessing the
-            pod via Tapis UI. Otherwise, just read-only uri.
-          default: false
-        tapis_ui_uri_description:
-          type: string
-          title: Tapis Ui Uri Description
-          description: Describing where the tapis_ui_uri will redirect to.
-          default: ''
-      additionalProperties: false
-      type: object
-      title: Networking
     models_pods__Resources:
       properties:
         cpu_request:
@@ -3882,6 +5604,16 @@ components:
           title: Mem Limit
           description: Memory allocation pod is allowed to use. In megabytes (Mi)
           default: 3072
+        ephemeral_storage_request:
+          type: integer
+          title: Ephemeral Storage Request
+          description: Ephemeral storage pod requests at startup. In mebibytes (Mi)
+          default: -1
+        ephemeral_storage_limit:
+          type: integer
+          title: Ephemeral Storage Limit
+          description: Ephemeral storage pod is allowed to use. In mebibytes (Mi)
+          default: -1
         gpus:
           type: integer
           title: Gpus
@@ -3891,178 +5623,56 @@ components:
       additionalProperties: false
       type: object
       title: Resources
-    models_pods__VolumeMount:
-      properties:
-        type:
-          type: string
-          title: Type
-          description: Type of volume to attach.
-          default: ''
-        mount_path:
-          type: string
-          title: Mount Path
-          description: Path to mount volume to.
-          default: /tapis_volume_mount
-        sub_path:
-          type: string
-          title: Sub Path
-          description: Path to mount volume to.
-          default: ''
-      additionalProperties: false
-      type: object
-      title: VolumeMount
-    models_templates_tags__Networking:
-      properties:
-        protocol:
-          type: string
-          title: Protocol
-          description: Which network protocol to use. `http`, `tcp`, `postgres`, or
-            `local_only`. `local_only` is only accessible from within the cluster.
-          default: http
-        port:
-          type: integer
-          title: Port
-          description: Pod port to expose via networking.url in this networking object.
-          default: 5000
-        url:
-          type: string
-          title: Url
-          description: URL used to access the port of the pod defined in this networking
-            object. Generated by service.
-          default: ''
-        ip_allow_list:
-          items:
-            type: string
-          type: array
-          title: Ip Allow List
-          description: List of IPs that are allowed to access this specific pod port.
-            If empty, all IPs are allowed. ex. ['127.0.0.1/32', '192.168.1.7']
-          default: []
-        tapis_auth:
-          type: boolean
-          title: Tapis Auth
-          description: If true, will require Tapis auth to access the pod.
-          default: false
-        tapis_auth_response_headers:
-          additionalProperties:
-            type: string
-          type: object
-          title: Tapis Auth Response Headers
-          description: Specification of headers to forward to the pod when using Tapis
-            auth.
-          default: {}
-        tapis_auth_allowed_users:
-          items:
-            type: string
-          type: array
-          title: Tapis Auth Allowed Users
-          description: List of users allowed to access the pod when using Tapis auth.
-          default:
-          - '*'
-        tapis_auth_return_path:
-          type: string
-          title: Tapis Auth Return Path
-          description: Path to redirect to when accessing the pod via Tapis auth.
-          default: /
-        cors_allow_origins:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Origins
-          description: List of CORS allowed origins. ex. ['https://tacc.develop.tapis.io',
-            'https://tacc.tapis.io']
-          default: []
-        cors_allow_methods:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Methods
-          description: List of CORS allowed methods. ex. ['GET', 'POST', 'PUT', 'DELETE']
-          default: []
-        cors_allow_headers:
-          items:
-            type: string
-          type: array
-          title: Cors Allow Headers
-          description: List of CORS allowed headers. ex. ['Content-Type', 'X-Tapis-Token']
-          default: []
-        cors_allow_credentials:
-          type: boolean
-          title: Cors Allow Credentials
-          description: Boolean to allow credentials to be sent with CORS requests.
-          default: false
-        cors_max_age:
-          type: integer
-          title: Cors Max Age
-          description: Max age of CORS preflight requests in seconds.
-          default: 100
-        tapis_ui_uri:
-          type: string
-          title: Tapis Ui Uri
-          description: Path to redirect to when accessing the pod via Tapis UI.
-          default: ''
-        tapis_ui_uri_redirect:
-          type: boolean
-          title: Tapis Ui Uri Redirect
-          description: If true, will redirect to the tapis_ui_uri when accessing the
-            pod via Tapis UI. Otherwise, just read-only uri.
-          default: false
-        tapis_ui_uri_description:
-          type: string
-          title: Tapis Ui Uri Description
-          description: Describing where the tapis_ui_uri will redirect to.
-          default: ''
-      additionalProperties: false
-      type: object
-      title: Networking
     models_templates_tags__Resources:
       properties:
         cpu_request:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Cpu Request
           description: CPU allocation pod requests at startup. In millicpus (m). 1000
             = 1 cpu.
         cpu_limit:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Cpu Limit
           description: CPU allocation pod is allowed to use. In millicpus (m). 1000
             = 1 cpu.
         mem_request:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Mem Request
-          description: Memory allocation pod requests at startup. In megabytes (Mi)
+          description: Memory allocation pod requests at startup. In mebibytes (Mi)
         mem_limit:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Mem Limit
-          description: Memory allocation pod is allowed to use. In megabytes (Mi)
+          description: Memory allocation pod is allowed to use. In mebibytes (Mi)
+        ephemeral_storage_request:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ephemeral Storage Request
+          description: Ephemeral storage pod requests at startup. In mebibytes (Mi)
+        ephemeral_storage_limit:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Ephemeral Storage Limit
+          description: Ephemeral storage pod is allowed to use. In mebibytes (Mi)
         gpus:
-          type: integer
+          anyOf:
+          - type: integer
+          - type: 'null'
           title: Gpus
           description: GPU allocation pod is allowed to use. In integers of GPUs.
             (we only have 1 currently ;) )
       additionalProperties: false
       type: object
       title: Resources
-    models_templates_tags__VolumeMount:
-      properties:
-        type:
-          type: string
-          title: Type
-          description: Type of volume to attach.
-          default: ''
-        mount_path:
-          type: string
-          title: Mount Path
-          description: Path to mount volume to.
-          default: /tapis_volume_mount
-        sub_path:
-          type: string
-          title: Sub Path
-          description: Path to mount volume to.
-          default: ''
-      additionalProperties: false
-      type: object
-      title: VolumeMount
 tags:
 - name: Pods
   description: Create and command pods.

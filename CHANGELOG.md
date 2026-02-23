@@ -1,7 +1,7 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 26Q4.0
 ### Added
 - `Tapis(timeout=...)`: a requests timeout -- a float, or a `(connect, read)` tuple in
   seconds -- applied to every call made through the client, including `upload()`. The
@@ -22,6 +22,8 @@ All notable changes to this project will be documented in this file.
   (`UV_PUBLISH_TOKEN`) replace `poetry build` / `poetry publish`.
 - Nix dev shell pins python312 + uv (`UV_PYTHON`, no uv-managed downloads).
 - CI (`main.yml`) runs on Python 3.12 via uv: `uv sync --locked`, offline unit tests, `uv build`.
+- Updated specs for apps, authenticator, notifications, pods, systems.
+- Python package version is 26.4.0, omitting alpha character.
 
 ### Fixed
 - Local (`local:`) specs failed to load on Python 3.12+: openapi_core 0.16's

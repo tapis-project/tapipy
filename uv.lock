@@ -1571,7 +1571,7 @@ wheels = [
 
 [[package]]
 name = "tapipy"
-version = "25.4.0"
+version = "26.4.0"
 source = { editable = "." }
 dependencies = [
     { name = "atomicwrites" },
