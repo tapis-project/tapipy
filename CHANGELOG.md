@@ -1,6 +1,21 @@
 # Change Log
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+### Added
+- `Tapis(timeout=...)`: a requests timeout -- a float, or a `(connect, read)` tuple in
+  seconds -- applied to every call made through the client, including `upload()`. The
+  default `None` keeps the historical behavior (no timeout at all, which lets a hung
+  server pin the calling thread forever). Any single call can override it with the
+  `_tapis_timeout` kwarg. It is the last keyword argument, so existing positional calls
+  are unaffected.
+
+### Changed
+- No change.
+
+### Removed
+- No change.
+
 ## 25Q4.0
 ### Added
 - No change.

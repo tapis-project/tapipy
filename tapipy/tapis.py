@@ -392,6 +392,7 @@ class Tapis(object):
                  resource_dicts: dict = {},
                  config: Union[Config, dict] = Config(), # Provide a default configuration object
                  plugins = [], # list[str] <-- this type doesn't compile in python < 3.9
+                 timeout: Optional[Union[float, tuple]]=None, # last: keeps existing positional args stable
                  **kwargs
                  ):
         # the base_url for the server this Tapis client should interact with
@@ -434,6 +435,12 @@ class Tapis(object):
 
         # whether to verify the TLS certificate at the base_url
         self.verify = verify
+
+        # requests timeout for every call made through this client: a float, or a
+        # (connect, read) tuple in seconds. None (the default) keeps the historical
+        # behavior of no timeout at all, which lets a hung server pin the calling thread
+        # forever. A single call can override it with the _tapis_timeout kwarg.
+        self.timeout = timeout
 
         # the client id of an OAuth2 client to use for generating tokens
         self.client_id = client_id
@@ -786,6 +793,8 @@ class Tapis(object):
         Convenience method for uploading a file at a local path to a system
         """
         url = f'{self.base_url}/v3/files/ops/{system_id}/{dest_file_path}'
+        # per-call timeout override; defaults to the client's timeout
+        timeout = kwargs.pop('_tapis_timeout', self.timeout)
         # check for the _tapis_debug flag for generating debug data
         debug = False
         if '_tapis_debug' in kwargs:
@@ -828,7 +837,7 @@ class Tapis(object):
 
         # make the request and return the response object -
         try:
-            resp = self.requests_session.send(r, verify=self.verify)
+            resp = self.requests_session.send(r, verify=self.verify, timeout=timeout)
         except Exception as e:
             # todo - handle different types of requests exceptions
             msg = f"Unable to make request to Tapis server. Exception: {e}"
@@ -1026,6 +1035,8 @@ class Operation(object):
             s = '{' + f'{param["name"]}' + '}'
             url = url.replace(s, p_val)
 
+        # per-call timeout override; defaults to the client's timeout (None = no timeout)
+        timeout = kwargs.pop('_tapis_timeout', getattr(self.tapis_client, 'timeout', None))
         # check for the _tapis_debug flag for generating debug data
         debug = False
         if '_tapis_debug' in kwargs:
@@ -1264,7 +1275,7 @@ class Operation(object):
 
         # make the request and return the response object -
         try:
-            resp = self.tapis_client.requests_session.send(r, verify=self.tapis_client.verify)
+            resp = self.tapis_client.requests_session.send(r, verify=self.tapis_client.verify, timeout=timeout)
         except Exception as e:
             # todo - handle different types of requests exceptions
             msg = f"Unable to make request to Tapis server. Exception: {e}"
