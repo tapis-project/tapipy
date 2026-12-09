@@ -6,6 +6,7 @@ import importlib
 import json
 import jwt
 import os
+from pathlib import Path
 import requests
 import yaml
 import pickle
@@ -236,7 +237,10 @@ def unpickle_and_create_specs(resources: Resources, spec_dir: str):
             try:
                 # This has a serious 1+ import, so we only import if needed.
                 from openapi_core import Spec
-                spec = Spec.from_file_path(spec_path)
+                # Not Spec.from_file_path: jsonschema_spec 0.1.x opens it via urlopen and
+                # fails an isinstance(SupportsRead) Protocol check on Python 3.12+.
+                with open(spec_path, 'r') as f:
+                    spec = Spec.from_dict(yaml.safe_load(f), spec_url=Path(spec_path).absolute().as_uri())
                 spec_dict = dereference_spec(spec)
                 specs.update({resource_name: spec_dict})
                 dicts.update({resource_name: spec_dict})

@@ -28,5 +28,6 @@ jobs:
           uv run python -m unittest -v tests.TestUtils
           uv run python -m unittest -v tests.TestRetriableDecorator
           uv run python -m unittest -v tests.TestLocalSpecs
+          uv run python -m unittest -v tests.TestImportTime
       - name: Build
         run: uv build

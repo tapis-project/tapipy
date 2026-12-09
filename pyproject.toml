@@ -23,7 +23,9 @@ dependencies = [
     "atomicwrites>=1.4.0,<2",
     "cryptography>=3.3.2",
     # jsonschema from 4.0.0 -> 4.3.0 slows tapipy import to 8+ seconds.
-    "jsonschema>=4.8.0,<5",
+    # <4.18: openapi_schema_validator 0.3.x (via openapi_core 0.16) imports
+    # jsonschema._legacy_validators, renamed to _legacy_keywords in 4.18.
+    "jsonschema>=4.8.0,<4.18",
     "pyyaml>=5.4",
     "cloudpickle>=1.6.0",
 ]
@@ -33,6 +35,11 @@ Repository = "https://github.com/tapis-project/tapipy"
 
 [dependency-groups]
 dev = ["pytest"]
+
+[tool.uv]
+# Transitive floor (via openapi_core 0.16): keep jsonschema-spec at the 0.1.6
+# poetry.lock had; resolver otherwise backtracks to 0.1.3.
+constraint-dependencies = ["jsonschema-spec>=0.1.6"]
 
 [build-system]
 requires = ["hatchling"]

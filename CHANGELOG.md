@@ -9,6 +9,10 @@ All notable changes to this project will be documented in this file.
   server pin the calling thread forever). Any single call can override it with the
   `_tapis_timeout` kwarg. It is the last keyword argument, so existing positional calls
   are unaffected.
+- `tests/TestLocalSpecs.py`: offline test that every bundled `tapipy/resources/*.yml`
+  loads as a `local:` spec (load failures were only printed before, never raised).
+- `tests/TestImportTime.py`: guards the import time of `tapipy.tapis` + `openapi_core`
+  and the known-slow jsonschema 4.0-4.3 range.
 
 ### Changed
 - Python 3.12 support; base images (`Dockerfile-tests`, `Dockerfile-jupyter`) moved to
@@ -18,6 +22,13 @@ All notable changes to this project will be documented in this file.
   (`UV_PUBLISH_TOKEN`) replace `poetry build` / `poetry publish`.
 - Nix dev shell pins python312 + uv (`UV_PYTHON`, no uv-managed downloads).
 - CI (`main.yml`) runs on Python 3.12 via uv: `uv sync --locked`, offline unit tests, `uv build`.
+
+### Fixed
+- Local (`local:`) specs failed to load on Python 3.12+: openapi_core 0.16's
+  `Spec.from_file_path` (jsonschema_spec 0.1.x) fails an `isinstance(SupportsRead)`
+  Protocol check. Specs are now read with `yaml.safe_load` + `Spec.from_dict`.
+- `jsonschema` capped `<4.18`: openapi_schema_validator 0.3.x (via openapi_core 0.16)
+  imports `jsonschema._legacy_validators`, removed in 4.18.
 
 ### Removed
 - `poetry.lock`, `requirements.txt` (poetry-only) and the Poetry build backend.
