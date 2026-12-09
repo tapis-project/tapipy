@@ -10,19 +10,13 @@
     flake-utils.lib.eachDefaultSystem (system:
       let
         pkgs = import nixpkgs { inherit system; };
+        # Match the python:3.12 base images. uv uses this interpreter (UV_PYTHON below);
+        # deps come from uv.lock into .venv, not from nixpkgs.
         python = pkgs.python312;
-        tapipyPython = python.withPackages (ps: [
-          ps.requests
-          ps.pip
-          ps.pyaml
-          ps.jwt
-          ps.openapi-core
-          ps.atomicwrites
-        ]);
         commonPackages = [
-          tapipyPython
+          python
+          pkgs.uv
           pkgs.docker
-          pkgs.poetry
           pkgs.gnugrep
           pkgs.xdg-utils
           pkgs.which
@@ -39,10 +33,10 @@
           # if input $1 is version or --version, show npm and node version
           if [[ "$1" == "version" || "$1" == "--version" ]]; then
             PYTHON_VERSION=$(python --version)
-            POETRY_VERSION=$(poetry --version)
+            UV_VERSION=$(uv --version)
             NIX_VERSION=$(nix --version)
             echo -e "Python: $PYTHON_VERSION"
-            echo -e "Poetry: $POETRY_VERSION"
+            echo -e "uv: $UV_VERSION"
             echo -e "Nix: $NIX_VERSION"
           fi
 
@@ -52,9 +46,6 @@
             echo "Docker: $(docker -v)"
           fi
 
-          #poetry env use $(which python)
-
-          
 
           echo -e "\nAvailable Makefile commands:
           ============================
@@ -63,15 +54,14 @@
             - make test: Run tests (in Docker) (must place password in Makefile)
             - make pull_specs: Update OpenAPI specs
           
-          Available Python poetry commands:
+          Available uv commands:
           ============================
-            - poetry install: Install dependencies
-            - poetry update: Update dependencies
-            - poetry env list: List poetry environments
-            - poetry env info: Show poetry environment info
-            - poetry run <sh>: Run command in poetry environment
-            - poetry build: Build the package
-            - poetry publish --username=__token__ --password=pypi-TOKEN: Publish the package
+            - uv sync: Create/refresh .venv from uv.lock (incl. dev group)
+            - uv lock: Re-resolve uv.lock after editing pyproject.toml
+            - uv lock --upgrade: Bump all deps within pyproject ranges
+            - uv run <cmd>: Run command in .venv
+            - uv build: Build sdist + wheel into dist/
+            - make publish-test / make publish: Upload to TestPyPI / PyPI
           
           Common commands:
           ============================
@@ -84,8 +74,8 @@
           To Run Tapipy in Dev Shell:
           ============================
             1. Enter shell with: nix develop
-            2. Install tapipy from source with: poetry install
-            3. Enter python repl: python3
+            2. Install tapipy from source with: uv sync
+            3. Enter python repl: uv run python
           "
         '';
       in {
@@ -94,6 +84,10 @@
             packages = commonPackages ++ [
               tapisMenu
             ];
+            env = {
+              UV_PYTHON = "${python}/bin/python3";
+              UV_PYTHON_DOWNLOADS = "never";
+            };
             shellHook = ''
               menu version
             '';

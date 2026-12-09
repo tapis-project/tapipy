@@ -11,10 +11,16 @@ All notable changes to this project will be documented in this file.
   are unaffected.
 
 ### Changed
-- No change.
+- Python 3.12 support; base images (`Dockerfile-tests`, `Dockerfile-jupyter`) moved to
+  `python:3.12`. `requires-python` is now `>=3.9` (3.8 is EOL).
+- Packaging moved from Poetry to uv + hatchling: PEP 621 `[project]` metadata in
+  `pyproject.toml`, `uv.lock` replaces `poetry.lock`, `make build` / `make publish`
+  (`UV_PUBLISH_TOKEN`) replace `poetry build` / `poetry publish`.
+- Nix dev shell pins python312 + uv (`UV_PYTHON`, no uv-managed downloads).
+- CI (`main.yml`) runs on Python 3.12 via uv: `uv sync --locked`, offline unit tests, `uv build`.
 
 ### Removed
-- No change.
+- `poetry.lock`, `requirements.txt` (poetry-only) and the Poetry build backend.
 
 ## 25Q4.0
 ### Added

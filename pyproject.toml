@@ -1,34 +1,45 @@
-[tool.poetry]
+[project]
 name = "tapipy"
 version = "25.4.0"
 description = "Python lib for interacting with an instance of the Tapis API Framework"
 license = "BSD-4-Clause"
-authors = ["Joe Stubbs <jstubbs@tacc.utexas.edu>"]
-maintainers = ["Joe Stubbs <jstubbs@tacc.utexas.edu>",
-			   "Christian Garcia <cgarcia@tacc.utexas.edu>"]
 readme = "README.md"
-repository = "https://github.com/tapis-project/tapipy"
-include = ["tapipy/specs",
-           "tapipy/resources"]
+requires-python = ">=3.9,<4.0"
+authors = [{ name = "Joe Stubbs", email = "jstubbs@tacc.utexas.edu" }]
+maintainers = [
+    { name = "Joe Stubbs", email = "jstubbs@tacc.utexas.edu" },
+    { name = "Christian Garcia", email = "cgarcia@tacc.utexas.edu" },
+]
+dependencies = [
+    "certifi>=2020.11.8",
+    "six>=1.10,<2",
+    "python_dateutil>=2.5.3,<3",
+    "setuptools>=21.0.0",
+    "urllib3>=2.1.0",
+    "PyJWT>=1.7.1",
+    "openapi_core==0.16.0",
+    "openapi_spec_validator>=0.5.0,<0.6",
+    "requests>=2.20.0,<3",
+    "atomicwrites>=1.4.0,<2",
+    "cryptography>=3.3.2",
+    # jsonschema from 4.0.0 -> 4.3.0 slows tapipy import to 8+ seconds.
+    "jsonschema>=4.8.0,<5",
+    "pyyaml>=5.4",
+    "cloudpickle>=1.6.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.8"
-certifi = ">= 2020.11.8"
-six = "^1.10"
-python_dateutil = "^2.5.3"
-setuptools = ">= 21.0.0"
-urllib3 = ">=2.1.0"
-PyJWT = ">= 1.7.1"
-openapi_core = "0.16.0"
-openapi_spec_validator = "^0.5.0"
-requests = "^2.20.0"
-atomicwrites = "^1.4.0"
-cryptography = ">= 3.3.2"
-# jsonschema from 4.0.0 -> 4.3.0 slows tapipy import to 8+ seconds.
-jsonschema = "^4.8.0"
-pyyaml = ">= 5.4"
-cloudpickle = ">= 1.6.0"
+[project.urls]
+Repository = "https://github.com/tapis-project/tapipy"
+
+[dependency-groups]
+dev = ["pytest"]
 
 [build-system]
-requires = ["poetry>=2.0"]
-build-backend = "poetry.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tapipy"]
+
+[tool.hatch.build.targets.sdist]
+include = ["tapipy", "README.md", "LICENSE.md"]

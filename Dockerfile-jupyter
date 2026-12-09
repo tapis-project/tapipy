@@ -6,7 +6,7 @@
 # optionally mount a directory for persistent data:
 #  docker run --rm -it -p 8888:8888 -v $(pwd)/notebook-data:/home/jovyan/data tapis/jupyter
 
-FROM python:3.8
+FROM python:3.12
 ADD requirements-jupyter.txt /requirements.txt
 RUN pip install --upgrade pip
 RUN pip install --upgrade setuptools

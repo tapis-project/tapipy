@@ -7,13 +7,25 @@ export interactive := -it
 endif
 
 
-build:	
+build:
 	rm -rf dist
-	poetry build
+	uv build
 
 install: build
-	pip3 uninstall tapipy -y
-	pip3 install dist/*.whl
+	uv pip uninstall tapipy
+	uv pip install dist/*.whl
+
+# Sanity check a built wheel in a throwaway py3.12 env (no repo on sys.path).
+check-wheel: build
+	cd /tmp && uv run --isolated --no-project --python 3.12 --with $(CURDIR)/dist/*.whl \
+		python -W error::DeprecationWarning -c "import tapipy.tapis, sys; print('ok', sys.version)"
+
+# Token via env: UV_PUBLISH_TOKEN=pypi-... make publish
+publish-test: build
+	uv publish --publish-url https://test.pypi.org/legacy/ --check-url https://test.pypi.org/simple/
+
+publish: build
+	uv publish
 
 test: build
 	docker build -t tapis/tapipy-tests -f Dockerfile-tests .

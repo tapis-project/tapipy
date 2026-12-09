@@ -137,36 +137,24 @@ t.update_spec_cache()
 
 ## Build instructions
 
-Building is done with poetry as follows:
+Building is done with [uv](https://docs.astral.sh/uv/) (provided by `nix develop`, or install uv yourself):
 ```
-pip install poetry
-poetry install
-```
-This installs `tapipy` to a virtual environment. 
-
-Run a shell in this environment with:
-```
-poetry self add poetry-plugin-shell
-poetry shell
-```
-Or with 
-```
-poetry env activate
+uv sync            # create .venv with tapipy (editable) + dev deps from uv.lock
+uv run python      # python in that environment (or: source .venv/bin/activate)
 ```
 
-To install locally (not in a virtual environment):
+To build and install the wheel elsewhere:
 ```
-pip install poetry
-poetry build
-cd dists
-pip install *.whl
+uv build           # dist/tapipy-<version>.tar.gz and .whl
+pip install dist/*.whl
 ```
 
 ## PyPi Push Instructions
 
 ```
-poetry build
-poetry publish
+nix develop
+UV_PUBLISH_TOKEN=pypi-... make publish-test   # TestPyPI first
+UV_PUBLISH_TOKEN=pypi-... make publish
 ```
 
 ## Archive Usage

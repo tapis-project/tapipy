@@ -1,0 +1,7 @@
+.venv/
+venv/
+node_modules/
+dist/
+__pycache__/
+.jj/
+.git/

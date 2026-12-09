@@ -13,10 +13,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v3
-      - name: Setup_Python
-        uses: actions/setup-python@v4
+        uses: actions/checkout@v4
+      - name: Setup_uv
+        uses: astral-sh/setup-uv@v6
         with:
-          python-version: '3.9'
+          python-version: '3.12'
+      # --locked: fail if uv.lock is stale vs pyproject.toml (run `uv lock` and commit it).
+      - name: Install
+        run: uv sync --locked
+      # Offline unit tests only; tests/tapipy-tests.py needs a live Tapis + creds (make test).
       - name: Run_Unit_Tests
-        run: ./tests/run.sh
+        run: |
+          uv run python -m unittest -v tests.TestConfig
+          uv run python -m unittest -v tests.TestUtils
+          uv run python -m unittest -v tests.TestRetriableDecorator
+          uv run python -m unittest -v tests.TestLocalSpecs
+      - name: Build
+        run: uv build
